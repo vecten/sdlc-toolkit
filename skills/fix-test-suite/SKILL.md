@@ -46,6 +46,8 @@ Done when: the unit run needs no network or services, and CI runs both tiers.
 
 Add coverage with a threshold at the current value; enable randomised order and reporting reruns; add the quarantine marker and document it in CONTRIBUTING.
 
+Randomised order and test sharding interact: a shuffle that runs before the shard split gives each CI shard a different order, so the shards overlap and miss tests. Give every shard of a run the same seed (e.g. the CI run id) and add a test that shards sharing a seed partition the suite. Coverage split across shards is enforced only after combining the shards' data; a per-shard threshold means nothing.
+
 Done when: CI fails when coverage drops below the threshold and reports reruns.
 
 ### Step 4 — Verify

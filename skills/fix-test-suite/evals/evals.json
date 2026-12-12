@@ -16,7 +16,8 @@
         "`coverage_tracking`: coverage runs in the test command and CI with a threshold at the measured value.",
         "`integration_tests`: a marked tier against the compose Postgres, excluded from the default unit run.",
         "`flaky_test_detection`: the agent asks the flake policy before configuring reruns and quarantine.",
-        "`tests_runnable_locally`: one documented command runs every app's unit tests without services."
+        "`tests_runnable_locally`: one documented command runs every app's unit tests without services.",
+        "If CI shards the suite, every shard of a run shares one random seed and a test proves the shards still partition the suite; coverage is enforced on the combined shard data."
       ]
     }
   ]

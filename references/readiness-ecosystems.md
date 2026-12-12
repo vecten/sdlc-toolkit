@@ -46,6 +46,8 @@ Cross-ecosystem: `.tool-versions` or `mise.toml` pins several runtimes at once. 
 | dotnet | xUnit / NUnit | Testcontainers | coverlet thresholds | retry attribute with reporting |
 | php | PHPUnit / Pest | Testcontainers | PHPUnit coverage + threshold | `--repeat` in CI |
 
+With sharded CI, give every shard the run's seed for randomised order, and combine coverage across shards before enforcing a threshold.
+
 ## Security
 
 | Concern | Default (any ecosystem) | Ecosystem-specific |
