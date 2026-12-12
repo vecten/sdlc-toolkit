@@ -265,3 +265,20 @@ def test_labels_are_settings_on_platforms_without_labels() -> None:
 def test_dependabot_is_only_offered_on_github() -> None:
     with pytest.raises(GeneratorError, match="Renovate"):
         dependency_updates(STACK, UpdateTool.DEPENDABOT, automerge=False, platform=Platform.GITLAB)
+
+
+def test_area_labels_skip_components_nested_in_another() -> None:
+    stack = (
+        StackComponent(Ecosystem.TERRAFORM, "terraform/aws", "terraform/aws/main.tf", None),
+        StackComponent(
+            Ecosystem.TERRAFORM,
+            "terraform/aws/modules/host",
+            "terraform/aws/modules/host/main.tf",
+            None,
+        ),
+        StackComponent(Ecosystem.PYTHON, "packages/api", "packages/api/pyproject.toml", "uv"),
+    )
+    text = only(labels(stack, Platform.GITHUB), ".github/labels.yml")
+    assert '"area: terraform/aws"' in text
+    assert "modules/host" not in text
+    assert '"area: packages/api"' in text

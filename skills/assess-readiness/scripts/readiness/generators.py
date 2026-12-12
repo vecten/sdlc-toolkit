@@ -258,7 +258,12 @@ def issue_templates(platform: Platform) -> tuple[GeneratedFile, ...]:
 
 
 def labels(stack: Sequence[StackComponent], platform: Platform) -> tuple[GeneratedFile, ...]:
-    areas = sorted({component.directory for component in stack if component.directory != "."})
+    directories = {component.directory for component in stack if component.directory != "."}
+    areas = sorted(
+        directory
+        for directory in directories
+        if not any(directory.startswith(f"{other}/") for other in directories)
+    )
     entries = [
         *LABELS,
         *((f"area: {area}", AREA_COLOR, f"Changes under {area}/") for area in areas),
