@@ -18,6 +18,7 @@ rules/
 scripts/
   <script>.sh                 # Deterministic helpers invoked by skills
 skills/<skill-name>/scripts/  # Skill-local helpers; Python ones are stdlib-only with a PEP 723 header
+skills/assess-readiness/      # Readiness rubric (criteria.toml) and the scripts every fix-* skill uses
 pyproject.toml, uv.lock       # Dev tooling only (pytest, ruff, ty); nothing here is installed by users
 Makefile                      # `make help` lists targets; `make preflight` before a push
 README.md                     # Public documentation
