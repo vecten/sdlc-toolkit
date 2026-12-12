@@ -1,0 +1,17 @@
+name: Task
+description: Scoped piece of work with a clear definition of done
+labels: ["type: chore"]
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Definition of done
+      description: Checkable conditions, e.g. commands that pass.
+    validations:
+      required: true
