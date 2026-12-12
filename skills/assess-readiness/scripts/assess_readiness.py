@@ -24,9 +24,9 @@ from readiness.logsetup import configure_logging
 from readiness.model import (
     NO_JUDGEMENTS,
     ROOT_APP,
-    UNAVAILABLE_GITHUB_FACTS,
+    UNAVAILABLE_HOSTING_FACTS,
     AppPath,
-    GitHubFacts,
+    HostingFacts,
 )
 from readiness.report import render_markdown
 from readiness.rubric import RubricError, load_rubric
@@ -37,13 +37,13 @@ from readiness.serialization import (
     parse_previous_assessment,
 )
 from readiness.sources import (
-    REPOSITORY_NAME,
     CommandRunner,
-    GhCliGitHubFactsSource,
     GitRepoFiles,
+    HostedRepository,
     SourceError,
     SubprocessRunner,
-    github_repository_from_remote,
+    hosted_repository_from_remote,
+    hosting_facts_source,
 )
 
 BUNDLED_CRITERIA = Path(__file__).resolve().parent.parent / "criteria.toml"
@@ -63,11 +63,14 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument(
         "--ref", default="HEAD", help="revision to assess, e.g. origin/main (default: HEAD)"
     )
-    github = parser.add_mutually_exclusive_group()
-    github.add_argument(
-        "--github-repo", help="owner/name; default: read from the origin remote if on github.com"
+    hosting = parser.add_mutually_exclusive_group()
+    hosting.add_argument(
+        "--remote",
+        help="hosting URL of the repository (any platform); default: the origin remote",
     )
-    github.add_argument("--no-github", action="store_true", help="skip GitHub settings")
+    hosting.add_argument(
+        "--no-hosting", action="store_true", help="skip hosting settings (branch rules, labels...)"
+    )
     parser.add_argument(
         "--app",
         action="append",
@@ -118,8 +121,9 @@ def run(arguments: argparse.Namespace) -> ExitCode:
     if unknown := missing_apps(files.paths(), apps):
         raise InputError(f"no tracked files under app path(s) {unknown} at {arguments.ref}")
 
-    repository = _github_repository(arguments, repo_dir, runner)
-    facts = _github_facts(repository, runner)
+    hosted = _hosted_repository(arguments, repo_dir, runner)
+    facts = _hosting_facts(hosted, runner)
+    repository = None if hosted is None else hosted.path
     logger.info(
         "assessing",
         extra={
@@ -127,7 +131,8 @@ def run(arguments: argparse.Namespace) -> ExitCode:
             "ref": arguments.ref,
             "commit": commit,
             "apps": list(apps),
-            "github": repository,
+            "hosting": None if hosted is None else hosted.platform.value,
+            "repository": repository,
             "rubric_version": rubric.version,
             "judgements": len(judgements.for_all_apps) + len(judgements.for_one_app),
         },
@@ -158,30 +163,35 @@ def run(arguments: argparse.Namespace) -> ExitCode:
     return ExitCode.OK
 
 
-def _github_repository(
+def _hosted_repository(
     arguments: argparse.Namespace, repo_dir: Path, runner: CommandRunner
-) -> str | None:
-    if arguments.no_github:
+) -> HostedRepository | None:
+    if arguments.no_hosting:
         return None
-    if arguments.github_repo:
-        if not REPOSITORY_NAME.match(arguments.github_repo):
-            raise InputError(f"--github-repo must be owner/name, got {arguments.github_repo!r}")
-        return arguments.github_repo
-    remote = runner.run(["git", "-C", str(repo_dir), "remote", "get-url", "origin"])
-    repository = github_repository_from_remote(remote.stdout) if remote.returncode == 0 else None
-    if repository is None:
-        logger.warning("no github.com origin remote; GitHub criteria will be unknown")
-    return repository
+    url = arguments.remote
+    if url is None:
+        remote = runner.run(["git", "-C", str(repo_dir), "remote", "get-url", "origin"])
+        url = remote.stdout if remote.returncode == 0 else ""
+    hosted = hosted_repository_from_remote(url)
+    if hosted is None and arguments.remote:
+        raise InputError(f"--remote is not a recognised hosting URL: {arguments.remote!r}")
+    if hosted is None:
+        logger.warning("origin remote is not on a known platform; hosting facts will be unknown")
+    return hosted
 
 
-def _github_facts(repository: str | None, runner: CommandRunner) -> GitHubFacts:
-    if repository is None:
-        return UNAVAILABLE_GITHUB_FACTS
+def _hosting_facts(hosted: HostedRepository | None, runner: CommandRunner) -> HostingFacts:
+    if hosted is None:
+        return UNAVAILABLE_HOSTING_FACTS
     try:
-        return GhCliGitHubFactsSource(repository, runner).fetch()
+        source = hosting_facts_source(hosted, runner)
+        if source is None:
+            note = f"no facts adapter for {hosted.platform.value}; judge hosting criteria by hand"
+            return HostingFacts(None, None, None, None, None, notes=(note,))
+        return source.fetch()
     except SourceError as error:
-        logger.warning("GitHub settings unreadable", extra={"error": str(error)})
-        return GitHubFacts(None, None, None, None, None, notes=(str(error),))
+        logger.warning("hosting settings unreadable", extra={"error": str(error)})
+        return HostingFacts(None, None, None, None, None, notes=(str(error),))
 
 
 def _read(path: Path, what: str) -> str:

@@ -3,7 +3,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
-from readiness.model import FixMode, GitHubCheck, Level, Pillar, Scope
+from readiness.model import FixMode, HostingCheck, Level, Pillar, Scope
 from readiness.rubric import RubricError, load_rubric
 
 BUNDLED_CRITERIA = Path(__file__).resolve().parents[1] / "criteria.toml"
@@ -88,10 +88,10 @@ def test_bundled_rubric_covers_every_level_and_pillar() -> None:
     assert {criterion.pillar for criterion in rubric.criteria} == set(Pillar)
 
 
-def test_bundled_rubric_uses_every_github_check() -> None:
+def test_bundled_rubric_uses_every_hosting_check() -> None:
     rubric = load_rubric(BUNDLED_CRITERIA.read_text(encoding="utf-8"))
-    used = Counter(criterion.github_check for criterion in rubric.criteria)
-    assert set(GitHubCheck) <= set(used)
+    used = Counter(criterion.hosting_check for criterion in rubric.criteria)
+    assert set(HostingCheck) <= set(used)
 
 
 # git grep reads ERE and the in-memory fake reads Python regex: only their common subset is safe.
@@ -178,3 +178,34 @@ def test_a_forbidden_match_needs_a_pattern() -> None:
     text = MINIMAL + '[[criteria.forbid]]\nglobs = ["README*"]\n'
     with pytest.raises(RubricError, match="forbid"):
         load_rubric(text)
+
+
+CI_CONFIGURATION_GLOBS = {
+    ".github/workflows/*.yml",
+    ".gitlab-ci.yml",
+    ".gitea/workflows/*.yml",
+    ".forgejo/workflows/*.yml",
+    "bitbucket-pipelines.yml",
+    "azure-pipelines.yml",
+    ".woodpecker.yml",
+    ".circleci/config.yml",
+    "Jenkinsfile",
+}
+
+
+def test_criteria_reading_ci_configuration_read_every_ci_system() -> None:
+    rubric = load_rubric(BUNDLED_CRITERIA.read_text(encoding="utf-8"))
+    for criterion in rubric.criteria:
+        for file_match in (*criterion.file_matches, *criterion.forbidden):
+            if any(glob.startswith(".github/workflows") for glob in file_match.globs):
+                assert set(file_match.globs) >= CI_CONFIGURATION_GLOBS, (
+                    criterion.id,
+                    sorted(CI_CONFIGURATION_GLOBS - set(file_match.globs)),
+                )
+
+
+def test_fixer_skills_name_more_than_one_hosting_platform() -> None:
+    for skill in sorted(SKILLS_DIR.glob("fix-*/SKILL.md")):
+        text = skill.read_text(encoding="utf-8")
+        if "GitHub" in text or "`gh " in text:
+            assert "GitLab" in text, skill.parent.name

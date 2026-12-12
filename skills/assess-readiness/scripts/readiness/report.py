@@ -31,7 +31,7 @@ def render_markdown(assessment: Assessment, previous: PreviousAssessment | None)
         _unresolved(assessment),
         _changes(assessment, previous) if previous is not None else "",
         _all_criteria(assessment),
-        _github_notes(assessment),
+        _hosting_notes(assessment),
     ]
     return "\n\n".join(section for section in sections if section) + "\n"
 
@@ -198,9 +198,9 @@ def _evidence(evidence: Sequence[str]) -> str:
     return ", ".join(item.replace("|", "\\|") for item in evidence) or "none"
 
 
-def _github_notes(assessment: Assessment) -> str:
-    if not assessment.github_notes:
+def _hosting_notes(assessment: Assessment) -> str:
+    if not assessment.hosting_notes:
         return ""
     return "## GitHub facts not read\n\n" + "\n".join(
-        f"- {note}" for note in assessment.github_notes
+        f"- {note}" for note in assessment.hosting_notes
     )

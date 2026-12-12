@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fakes import InMemoryRepoFiles, criterion, github_facts
+from fakes import InMemoryRepoFiles, criterion, hosting_facts
 from readiness.assessment import build_assessment
 from readiness.model import (
     NO_JUDGEMENTS,
@@ -31,7 +31,7 @@ def assessment(files: dict[str, str]) -> Assessment:
         rubric=RUBRIC,
         files=InMemoryRepoFiles(files),
         apps=(ROOT_APP,),
-        facts=github_facts(),
+        facts=hosting_facts(),
         judgements=NO_JUDGEMENTS,
         assessed_at=datetime(2026, 12, 12, tzinfo=UTC),
         repository="acme/widgets",

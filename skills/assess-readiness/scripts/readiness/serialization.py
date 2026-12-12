@@ -82,7 +82,7 @@ def assessment_to_json(assessment: Assessment) -> str:
             }
             for summary in assessment.level_summaries
         ],
-        "github_notes": list(assessment.github_notes),
+        "hosting_notes": list(assessment.hosting_notes),
         "criteria": [
             {
                 "id": result.criterion.id,

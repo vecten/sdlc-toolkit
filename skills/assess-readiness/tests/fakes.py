@@ -8,8 +8,8 @@ from readiness.model import (
     Criterion,
     CriterionId,
     FileMatch,
-    GitHubCheck,
-    GitHubFacts,
+    HostingCheck,
+    HostingFacts,
     Level,
     Pillar,
     Scope,
@@ -31,15 +31,15 @@ class InMemoryRepoFiles:
         return self._files[path]
 
 
-def github_facts(
+def hosting_facts(
     *,
     branch_protected: bool | None = None,
     secret_scanning_enabled: bool | None = None,
     label_names: Iterable[str] | None = None,
     release_dates: Iterable[datetime] | None = None,
     pr_feedback_minutes: Iterable[float] | None = None,
-) -> GitHubFacts:
-    return GitHubFacts(
+) -> HostingFacts:
+    return HostingFacts(
         branch_protected=branch_protected,
         secret_scanning_enabled=secret_scanning_enabled,
         label_names=None if label_names is None else tuple(label_names),
@@ -54,7 +54,7 @@ def criterion(
     level: Level = Level.FUNCTIONAL,
     scope: Scope = Scope.REPOSITORY,
     file_matches: Sequence[FileMatch] = (),
-    github_check: GitHubCheck | None = None,
+    hosting_check: HostingCheck | None = None,
     needs_judgement: bool = False,
     inherit_from_root: bool = False,
 ) -> Criterion:
@@ -66,7 +66,7 @@ def criterion(
         scope=scope,
         remediation=f"add {criterion_id}",
         file_matches=tuple(file_matches),
-        github_check=github_check,
+        hosting_check=hosting_check,
         needs_judgement=needs_judgement,
         inherit_from_root=inherit_from_root,
     )

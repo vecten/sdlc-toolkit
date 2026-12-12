@@ -3,7 +3,7 @@ name: fix-repo-governance
 description: >
   Set up the repository rules and intake that let agents pick up and land work:
   branch protection, CODEOWNERS, issue and pull request templates, and a label
-  scheme, on GitHub or GitLab. Use when a readiness report flags branch
+  scheme, on any hosting platform. Use when a readiness report flags branch
   protection, CODEOWNERS, template or label criteria, or the user asks to
   "protect main", "add CODEOWNERS", "add issue templates" or "set up labels".
 ---
@@ -17,10 +17,10 @@ Well-formed issues give agents work they can start; protected branches and owner
 | Criterion | Mode | Fix |
 |---|---|---|
 | `pr_template` | automated | `fix_readiness.py scaffold pr-template` (summary, why, testing, risk) |
-| `issue_templates` | automated | `fix_readiness.py scaffold issue-templates` (bug, feature, task; GitHub forms or GitLab templates) |
+| `issue_templates` | automated | `fix_readiness.py scaffold issue-templates` (bug, feature, task: forms on GitHub and Gitea/Forgejo, Markdown on GitLab; settings on Bitbucket and Azure DevOps) |
 | `issue_labels` | interactive | `fix_readiness.py scaffold labels`: type, priority, status and one area per component, as a file kept in the repo and synced by a pinned workflow or the platform CLI |
 | `codeowners` | interactive | `fix_readiness.py scaffold codeowners --default-owner @org/team --owner path=@team …` |
-| `branch_protection` | guidance | A ruleset kept as code (e.g. `.github/rulesets/main.json`) requiring pull requests, approvals, code-owner review and passing checks, plus the steps for an admin to import it |
+| `branch_protection` | guidance | Branch rules kept as code where the platform allows (a GitHub ruleset JSON, GitLab protected branches and approval rules in Terraform), requiring reviewed changes, code-owner approval and passing checks, plus the steps for an admin to apply them; elsewhere, the admin checklist alone |
 
 ## Decisions to ask (interactive)
 
@@ -38,7 +38,7 @@ Done when: the files are written and their labels match `labels.yml`.
 
 ### Step 2 — Settings as code
 
-Write the ruleset file with the agreed values and a label-sync job (pinned action or `gh label` commands). Write the admin checklist: import the ruleset, enable it, run the label sync once, verify with a test pull request.
+Write the ruleset file with the agreed values and a label-sync job (a pinned CI action, or the platform CLI: `gh label`, `glab label`, `tea labels`). Write the admin checklist: import the ruleset, enable it, run the label sync once, verify with a test pull request.
 
 Done when: the files exist and the checklist names who applies them.
 

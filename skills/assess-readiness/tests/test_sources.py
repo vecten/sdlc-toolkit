@@ -9,12 +9,14 @@ from readiness.generators import GeneratedFile
 from readiness.model import Platform
 from readiness.sources import (
     CommandResult,
-    GhCliGitHubFactsSource,
+    GitHubCliFactsSource,
+    GitLabCliFactsSource,
     GitRepoFiles,
     SourceError,
     SubprocessRunner,
     WorkingTreeWriter,
-    github_repository_from_remote,
+    hosted_repository_from_remote,
+    hosting_facts_source,
     platform_from_remote,
 )
 
@@ -132,7 +134,7 @@ def answers(**overrides: str) -> dict[str, str]:
 
 
 def test_reads_every_fact_from_the_github_api() -> None:
-    facts = GhCliGitHubFactsSource(REPOSITORY, ScriptedRunner(answers())).fetch()
+    facts = GitHubCliFactsSource(REPOSITORY, ScriptedRunner(answers())).fetch()
     assert facts.branch_protected is True
     assert facts.secret_scanning_enabled is True
     assert facts.label_names == ("bug", "area: billing")
@@ -150,14 +152,14 @@ def test_a_branch_marked_protected_passes_without_a_pull_request_rule() -> None:
             }
         )
     )
-    assert GhCliGitHubFactsSource(REPOSITORY, runner).fetch().branch_protected is True
+    assert GitHubCliFactsSource(REPOSITORY, runner).fetch().branch_protected is True
 
 
 def test_hidden_secret_scanning_settings_are_unknown() -> None:
     runner = ScriptedRunner(
         answers(**{"repos/acme/widgets": json.dumps({"default_branch": "main"})})
     )
-    facts = GhCliGitHubFactsSource(REPOSITORY, runner).fetch()
+    facts = GitHubCliFactsSource(REPOSITORY, runner).fetch()
     assert facts.secret_scanning_enabled is None
     assert any("secret scanning" in note for note in facts.notes)
 
@@ -165,14 +167,14 @@ def test_hidden_secret_scanning_settings_are_unknown() -> None:
 def test_a_failed_call_leaves_its_fact_unknown_with_a_note() -> None:
     table = answers()
     del table["repos/acme/widgets/labels?per_page=100"]
-    facts = GhCliGitHubFactsSource(REPOSITORY, ScriptedRunner(table)).fetch()
+    facts = GitHubCliFactsSource(REPOSITORY, ScriptedRunner(table)).fetch()
     assert facts.label_names is None
     assert any("labels" in note and "404" in note for note in facts.notes)
     assert facts.branch_protected is True
 
 
 def test_an_unreadable_repository_leaves_every_fact_unknown() -> None:
-    facts = GhCliGitHubFactsSource(REPOSITORY, ScriptedRunner({})).fetch()
+    facts = GitHubCliFactsSource(REPOSITORY, ScriptedRunner({})).fetch()
     assert facts.branch_protected is None
     assert facts.label_names is None
     assert facts.pr_feedback_minutes is None
@@ -180,21 +182,44 @@ def test_an_unreadable_repository_leaves_every_fact_unknown() -> None:
 
 def test_rejects_a_malformed_repository_name() -> None:
     with pytest.raises(SourceError, match="owner/name"):
-        GhCliGitHubFactsSource("widgets", ScriptedRunner({}))
+        GitHubCliFactsSource("widgets", ScriptedRunner({}))
 
 
 @pytest.mark.parametrize(
     ("url", "expected"),
     [
-        ("git@github.com:acme/widgets.git", "acme/widgets"),
-        ("https://github.com/acme/widgets", "acme/widgets"),
-        ("https://github.com/acme/widgets.git", "acme/widgets"),
-        ("ssh://git@github.com/acme/widgets.git", "acme/widgets"),
-        ("https://gitlab.com/acme/widgets.git", None),
+        ("git@github.com:acme/widgets.git", (Platform.GITHUB, "github.com", "acme/widgets")),
+        ("https://github.com/acme/widgets", (Platform.GITHUB, "github.com", "acme/widgets")),
+        ("ssh://git@github.com/acme/widgets.git", (Platform.GITHUB, "github.com", "acme/widgets")),
+        (
+            "https://gitlab.com/acme/data/widgets.git",
+            (Platform.GITLAB, "gitlab.com", "acme/data/widgets"),
+        ),
+        (
+            "git@gitlab.acme.internal:team/app.git",
+            (Platform.GITLAB, "gitlab.acme.internal", "team/app"),
+        ),
+        ("https://codeberg.org/acme/widgets.git", (Platform.GITEA, "codeberg.org", "acme/widgets")),
+        (
+            "git@bitbucket.org:acme/widgets.git",
+            (Platform.BITBUCKET, "bitbucket.org", "acme/widgets"),
+        ),
+        (
+            "https://dev.azure.com/acme/proj/_git/widgets",
+            (Platform.AZURE_DEVOPS, "dev.azure.com", "acme/proj/_git/widgets"),
+        ),
     ],
 )
-def test_reads_the_github_repository_from_a_remote_url(url: str, expected: str | None) -> None:
-    assert github_repository_from_remote(url) == expected
+def test_reads_the_hosted_repository_from_a_remote_url(
+    url: str, expected: tuple[Platform, str, str]
+) -> None:
+    hosted = hosted_repository_from_remote(url)
+    assert hosted is not None
+    assert (hosted.platform, hosted.host, hosted.path) == expected
+
+
+def test_an_unknown_host_is_not_a_hosted_repository() -> None:
+    assert hosted_repository_from_remote("https://git.example.org/acme/widgets.git") is None
 
 
 def test_git_files_read_text_at_the_ref(repo: Path) -> None:
@@ -213,7 +238,9 @@ def test_reading_a_path_missing_at_the_ref_fails_naming_it(repo: Path) -> None:
         ("git@github.com:acme/widgets.git", Platform.GITHUB),
         ("https://gitlab.com/acme/widgets.git", Platform.GITLAB),
         ("git@gitlab.acme.internal:team/app.git", Platform.GITLAB),
-        ("https://bitbucket.org/acme/widgets.git", None),
+        ("https://bitbucket.org/acme/widgets.git", Platform.BITBUCKET),
+        ("https://codeberg.org/acme/widgets.git", Platform.GITEA),
+        ("https://git.example.org/acme/widgets.git", None),
     ],
 )
 def test_reads_the_platform_from_a_remote_url(url: str, expected: Platform | None) -> None:
@@ -237,3 +264,88 @@ def test_writer_refuses_to_overwrite_and_writes_nothing(tmp_path: Path) -> None:
 def test_writer_refuses_paths_outside_the_tree(tmp_path: Path) -> None:
     with pytest.raises(SourceError, match="outside"):
         WorkingTreeWriter(tmp_path / "repo").write([GeneratedFile("../escape.md", "x")])
+
+
+GITLAB_PROJECT = "acme%2Fdata%2Fwidgets"
+PIPELINE_QUERY = "source=merge_request_event&status=success&per_page=100"
+
+
+def gitlab_answers(**overrides: str) -> dict[str, str]:
+    base = {
+        f"projects/{GITLAB_PROJECT}": json.dumps({"default_branch": "main"}),
+        f"projects/{GITLAB_PROJECT}/protected_branches/main": json.dumps({"name": "main"}),
+        f"projects/{GITLAB_PROJECT}/labels?per_page=100": json.dumps(
+            [{"name": "bug"}, {"name": "area: api"}]
+        ),
+        f"projects/{GITLAB_PROJECT}/releases?per_page=100": json.dumps(
+            [{"released_at": "2026-12-01T10:00:00Z"}]
+        ),
+        f"projects/{GITLAB_PROJECT}/pipelines?{PIPELINE_QUERY}": (
+            json.dumps(
+                [
+                    {
+                        "sha": "a",
+                        "created_at": "2026-12-11T10:00:00Z",
+                        "updated_at": "2026-12-11T10:04:00Z",
+                    },
+                    {
+                        "sha": "a",
+                        "created_at": "2026-12-11T10:00:00Z",
+                        "updated_at": "2026-12-11T10:06:00Z",
+                    },
+                ]
+            )
+        ),
+    }
+    base.update(overrides)
+    return base
+
+
+class GlabScriptedRunner(ScriptedRunner):
+    """Answers `glab api [--hostname h] <endpoint>` calls."""
+
+
+def test_reads_every_fact_from_the_gitlab_api() -> None:
+    runner = GlabScriptedRunner(gitlab_answers())
+    facts = GitLabCliFactsSource("gitlab.com", "acme/data/widgets", runner).fetch()
+    assert facts.branch_protected is True
+    assert facts.label_names == ("bug", "area: api")
+    assert facts.release_dates == (datetime(2026, 12, 1, 10, tzinfo=UTC),)
+    assert facts.pr_feedback_minutes == (6.0,)
+    assert facts.secret_scanning_enabled is None
+    assert any("secret" in note for note in facts.notes)
+    assert all(call[:2] == ["glab", "api"] for call in runner.calls)
+
+
+def test_an_unprotected_gitlab_branch_is_not_protected() -> None:
+    table = gitlab_answers()
+    del table[f"projects/{GITLAB_PROJECT}/protected_branches/main"]
+    facts = GitLabCliFactsSource(
+        "gitlab.com", "acme/data/widgets", GlabScriptedRunner(table)
+    ).fetch()
+    assert facts.branch_protected is False
+
+
+def test_a_self_hosted_gitlab_passes_its_hostname() -> None:
+    runner = GlabScriptedRunner(gitlab_answers())
+    GitLabCliFactsSource("gitlab.acme.internal", "acme/data/widgets", runner).fetch()
+    assert all("--hostname" in call and "gitlab.acme.internal" in call for call in runner.calls)
+
+
+@pytest.mark.parametrize(
+    ("url", "adapter"),
+    [
+        ("git@github.com:acme/widgets.git", GitHubCliFactsSource),
+        ("https://gitlab.com/acme/data/widgets.git", GitLabCliFactsSource),
+    ],
+)
+def test_picks_the_facts_adapter_for_the_platform(url: str, adapter: type) -> None:
+    hosted = hosted_repository_from_remote(url)
+    assert hosted is not None
+    assert isinstance(hosting_facts_source(hosted, ScriptedRunner({})), adapter)
+
+
+def test_platforms_without_an_adapter_have_no_facts_source() -> None:
+    hosted = hosted_repository_from_remote("https://codeberg.org/acme/widgets.git")
+    assert hosted is not None
+    assert hosting_facts_source(hosted, ScriptedRunner({})) is None

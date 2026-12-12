@@ -11,7 +11,7 @@ from readiness.model import (
     FileMatch,
     FixerName,
     FixMode,
-    GitHubCheck,
+    HostingCheck,
     Level,
     Pillar,
     Rubric,
@@ -64,11 +64,13 @@ def _criterion(raw: TomlTable, index: int) -> Criterion:
     forbidden = tuple(_file_match(entry, where) for entry in _tables(raw, "forbid", where))
     if any(match.contains is None for match in forbidden):
         raise RubricError(f"{where}: every [[criteria.forbid]] needs a contains pattern")
-    github_name = raw.get("github")
-    github_check = None if github_name is None else _enum(GitHubCheck, github_name, where, "github")
+    hosting_name = raw.get("hosting")
+    hosting_check = (
+        None if hosting_name is None else _enum(HostingCheck, hosting_name, where, "hosting")
+    )
     needs_judgement = _flag(raw, "needs_judgement", where)
-    if not file_matches and github_check is None and not needs_judgement:
-        raise RubricError(f"{where}: needs [[criteria.files]], github or needs_judgement = true")
+    if not file_matches and hosting_check is None and not needs_judgement:
+        raise RubricError(f"{where}: needs [[criteria.files]], hosting or needs_judgement = true")
 
     return Criterion(
         id=CriterionId(criterion_id),
@@ -81,7 +83,7 @@ def _criterion(raw: TomlTable, index: int) -> Criterion:
         fix_mode=_enum(FixMode, raw.get("fix_mode"), where, "fix_mode"),
         file_matches=file_matches,
         forbidden=forbidden,
-        github_check=github_check,
+        hosting_check=hosting_check,
         needs_judgement=needs_judgement,
         inherit_from_root=_flag(raw, "inherit_from_root", where),
     )

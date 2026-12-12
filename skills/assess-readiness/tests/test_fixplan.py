@@ -3,7 +3,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
-from fakes import InMemoryRepoFiles, criterion, github_facts
+from fakes import InMemoryRepoFiles, criterion, hosting_facts
 from readiness.assessment import build_assessment
 from readiness.fixplan import parse_report_for_fixes, plan_fixes
 from readiness.fixplan_render import render_fix_plan
@@ -77,7 +77,7 @@ def report(files: dict[str, str], apps: tuple[str, ...] = ("a", "b")) -> str:
         rubric=RUBRIC,
         files=InMemoryRepoFiles(files),
         apps=tuple(AppPath(app) for app in apps),
-        facts=github_facts(),
+        facts=hosting_facts(),
         judgements=NO_JUDGEMENTS,
         assessed_at=datetime(2026, 12, 12, tzinfo=UTC),
         repository="acme/widgets",

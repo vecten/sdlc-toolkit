@@ -52,7 +52,7 @@ This scans your workspace, discovers repos, resolves PM tool and Slack IDs, and 
 | `fix-dev-environment` | Dev container, `.env.example` from the env vars code reads, local services with one command. |
 | `fix-test-suite` | Unit and integration tests, coverage threshold, flaky-test handling. |
 | `fix-ci-pipeline` | Pull-request checks, fast feedback, automated releases and release cadence, on any CI. |
-| `fix-repo-governance` | Branch rules as code, CODEOWNERS, issue and PR templates, label scheme (GitHub or GitLab). |
+| `fix-repo-governance` | Branch rules as code, CODEOWNERS, issue and PR templates, label scheme, on GitHub, GitLab, Gitea/Forgejo, Bitbucket or Azure DevOps. |
 | `fix-supply-chain-security` | Secret, dependency and static security scanning; Dependabot or Renovate with safe auto-merge. |
 | `fix-observability` | Structured logging, OpenTelemetry tracing and metrics, error tracking. |
 | `fix-product-experimentation` | Guidance, then implementation, for product analytics and feature flags. |

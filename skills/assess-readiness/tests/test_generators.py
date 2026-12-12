@@ -34,7 +34,8 @@ def only(files: tuple, path: str) -> str:
 
 def test_dependabot_has_one_entry_per_ecosystem_with_its_directories() -> None:
     text = only(
-        dependency_updates(STACK, UpdateTool.DEPENDABOT, automerge=False), ".github/dependabot.yml"
+        dependency_updates(STACK, UpdateTool.DEPENDABOT, automerge=False, platform=Platform.GITHUB),
+        ".github/dependabot.yml",
     )
     assert 'package-ecosystem: "uv"' in text
     assert '      - "/"\n      - "/services/api"' in text
@@ -46,7 +47,9 @@ def test_dependabot_has_one_entry_per_ecosystem_with_its_directories() -> None:
 
 
 def test_dependabot_automerge_adds_a_workflow_for_patch_updates() -> None:
-    files = dependency_updates(STACK, UpdateTool.DEPENDABOT, automerge=True)
+    files = dependency_updates(
+        STACK, UpdateTool.DEPENDABOT, automerge=True, platform=Platform.GITHUB
+    )
     workflow = only(files, ".github/workflows/dependabot-automerge.yml")
     assert "version-update:semver-patch" in workflow
     assert "gh pr merge --auto" in workflow
@@ -55,12 +58,22 @@ def test_dependabot_automerge_adds_a_workflow_for_patch_updates() -> None:
 
 def test_renovate_config_automerges_patches_only_when_asked() -> None:
     plain = json.loads(
-        only(dependency_updates(STACK, UpdateTool.RENOVATE, automerge=False), "renovate.json")
+        only(
+            dependency_updates(
+                STACK, UpdateTool.RENOVATE, automerge=False, platform=Platform.GITLAB
+            ),
+            "renovate.json",
+        )
     )
     assert plain["extends"] == ["config:recommended"]
     assert "packageRules" not in plain
     merged = json.loads(
-        only(dependency_updates(STACK, UpdateTool.RENOVATE, automerge=True), "renovate.json")
+        only(
+            dependency_updates(
+                STACK, UpdateTool.RENOVATE, automerge=True, platform=Platform.GITLAB
+            ),
+            "renovate.json",
+        )
     )
     assert merged["packageRules"][0]["matchUpdateTypes"] == ["patch"]
     assert merged["packageRules"][0]["automerge"] is True
@@ -68,7 +81,7 @@ def test_renovate_config_automerges_patches_only_when_asked() -> None:
 
 def test_dependency_updates_need_a_detected_ecosystem() -> None:
     with pytest.raises(GeneratorError, match="no supported ecosystem"):
-        dependency_updates((), UpdateTool.DEPENDABOT, automerge=False)
+        dependency_updates((), UpdateTool.DEPENDABOT, automerge=False, platform=Platform.GITHUB)
 
 
 @pytest.mark.parametrize(
@@ -76,6 +89,8 @@ def test_dependency_updates_need_a_detected_ecosystem() -> None:
     [
         (Platform.GITHUB, ".github/pull_request_template.md"),
         (Platform.GITLAB, ".gitlab/merge_request_templates/Default.md"),
+        (Platform.GITEA, ".gitea/pull_request_template.md"),
+        (Platform.AZURE_DEVOPS, ".azuredevops/pull_request_template.md"),
     ],
 )
 def test_pr_template_path_follows_the_platform(platform: Platform, path: str) -> None:
@@ -188,7 +203,9 @@ WORKSPACE = (
 
 def test_workspace_members_are_covered_by_their_root() -> None:
     text = only(
-        dependency_updates(WORKSPACE, UpdateTool.DEPENDABOT, automerge=False),
+        dependency_updates(
+            WORKSPACE, UpdateTool.DEPENDABOT, automerge=False, platform=Platform.GITHUB
+        ),
         ".github/dependabot.yml",
     )
     assert "/packages/a" not in text
@@ -206,3 +223,45 @@ def test_codeowners_accepts_several_default_owners() -> None:
 def test_codeowners_needs_a_default_owner() -> None:
     with pytest.raises(GeneratorError, match="owner"):
         codeowners(Platform.GITHUB, (), {})
+
+
+def test_gitea_issue_templates_are_forms_under_gitea() -> None:
+    paths = {file.path for file in issue_templates(Platform.GITEA)}
+    assert ".gitea/ISSUE_TEMPLATE/bug.yaml" in paths
+
+
+@pytest.mark.parametrize(
+    ("platform", "path"),
+    [
+        (Platform.GITHUB, ".github/CODEOWNERS"),
+        (Platform.GITLAB, ".gitlab/CODEOWNERS"),
+        (Platform.GITEA, ".gitea/CODEOWNERS"),
+        (Platform.BITBUCKET, ".bitbucket/CODEOWNERS"),
+    ],
+)
+def test_codeowners_path_follows_the_platform(platform: Platform, path: str) -> None:
+    [file] = codeowners(platform, ("@acme/core",), {})
+    assert file.path == path
+
+
+@pytest.mark.parametrize(
+    ("generator", "platform"),
+    [
+        (pr_template, Platform.BITBUCKET),
+        (issue_templates, Platform.BITBUCKET),
+        (issue_templates, Platform.AZURE_DEVOPS),
+    ],
+)
+def test_platforms_keeping_it_in_settings_get_a_clear_error(generator, platform: Platform) -> None:
+    with pytest.raises(GeneratorError, match="settings"):
+        generator(platform)
+
+
+def test_labels_are_settings_on_platforms_without_labels() -> None:
+    with pytest.raises(GeneratorError, match="labels"):
+        labels(STACK, Platform.BITBUCKET)
+
+
+def test_dependabot_is_only_offered_on_github() -> None:
+    with pytest.raises(GeneratorError, match="Renovate"):
+        dependency_updates(STACK, UpdateTool.DEPENDABOT, automerge=False, platform=Platform.GITLAB)

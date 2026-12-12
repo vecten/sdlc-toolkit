@@ -13,8 +13,8 @@ from readiness.model import (
     Criterion,
     CriterionResult,
     FileMatch,
-    GitHubCheck,
-    GitHubFacts,
+    HostingCheck,
+    HostingFacts,
     Judgements,
     Outcome,
     Rubric,
@@ -55,7 +55,7 @@ def evaluate(
     files: RepoFiles,
     *,
     apps: Sequence[AppPath],
-    facts: GitHubFacts,
+    facts: HostingFacts,
     judgements: Judgements,
     now: datetime,
 ) -> tuple[CriterionResult, ...]:
@@ -92,7 +92,7 @@ def _checked(
     *,
     files: RepoFiles,
     all_paths: Sequence[str],
-    facts: GitHubFacts,
+    facts: HostingFacts,
     now: datetime,
 ) -> AppResult:
     forbidden = _matched_paths(criterion, criterion.forbidden, app, files, all_paths)
@@ -107,8 +107,8 @@ def _checked(
     matched = _matched_paths(criterion, criterion.file_matches, app, files, all_paths)
     evidence = tuple(matched[:MAX_EVIDENCE_PATHS])
     github_outcome, github_evidence = (
-        _github_outcome(criterion.github_check, facts, now)
-        if criterion.github_check is not None
+        _github_outcome(criterion.hosting_check, facts, now)
+        if criterion.hosting_check is not None
         else (None, "")
     )
     if github_evidence:
@@ -163,26 +163,26 @@ def _relative_to(path: str, root: AppPath) -> str | None:
     return path.removeprefix(prefix) if path.startswith(prefix) else None
 
 
-def _github_outcome(check: GitHubCheck, facts: GitHubFacts, now: datetime) -> tuple[Outcome, str]:
-    return GITHUB_CHECK_STRATEGIES[check](facts, now)
+def _github_outcome(check: HostingCheck, facts: HostingFacts, now: datetime) -> tuple[Outcome, str]:
+    return HOSTING_CHECK_STRATEGIES[check](facts, now)
 
 
-def _branch_protection(facts: GitHubFacts, _now: datetime) -> tuple[Outcome, str]:
+def _branch_protection(facts: HostingFacts, _now: datetime) -> tuple[Outcome, str]:
     return _from_flag(facts.branch_protected, "default branch protected")
 
 
-def _secret_scanning(facts: GitHubFacts, _now: datetime) -> tuple[Outcome, str]:
+def _secret_scanning(facts: HostingFacts, _now: datetime) -> tuple[Outcome, str]:
     return _from_flag(facts.secret_scanning_enabled, "GitHub secret scanning")
 
 
-def _custom_labels(facts: GitHubFacts, _now: datetime) -> tuple[Outcome, str]:
+def _custom_labels(facts: HostingFacts, _now: datetime) -> tuple[Outcome, str]:
     if facts.label_names is None:
         return Outcome.UNKNOWN, "labels: unreadable"
     custom = sorted(set(facts.label_names) - DEFAULT_GITHUB_LABELS)
     return _from_flag(bool(custom), f"labels beyond GitHub's defaults ({len(custom)})")
 
 
-def _fast_ci(facts: GitHubFacts, _now: datetime) -> tuple[Outcome, str]:
+def _fast_ci(facts: HostingFacts, _now: datetime) -> tuple[Outcome, str]:
     if not facts.pr_feedback_minutes:
         return Outcome.UNKNOWN, "no successful pull-request CI runs readable"
     median = statistics.median(facts.pr_feedback_minutes)
@@ -190,7 +190,7 @@ def _fast_ci(facts: GitHubFacts, _now: datetime) -> tuple[Outcome, str]:
     return outcome, f"median PR CI time {median:.1f} min"
 
 
-def _release_frequency(facts: GitHubFacts, now: datetime) -> tuple[Outcome, str]:
+def _release_frequency(facts: HostingFacts, now: datetime) -> tuple[Outcome, str]:
     if facts.release_dates is None:
         return Outcome.UNKNOWN, "releases: unreadable"
     recent = sum(1 for date in facts.release_dates if now - date <= RELEASE_WINDOW)
@@ -198,14 +198,14 @@ def _release_frequency(facts: GitHubFacts, now: datetime) -> tuple[Outcome, str]
     return outcome, f"{recent} releases in the last {RELEASE_WINDOW.days} days"
 
 
-type GitHubCheckStrategy = Callable[[GitHubFacts, datetime], tuple[Outcome, str]]
+type HostingCheckStrategy = Callable[[HostingFacts, datetime], tuple[Outcome, str]]
 
-GITHUB_CHECK_STRATEGIES: Mapping[GitHubCheck, GitHubCheckStrategy] = {
-    GitHubCheck.BRANCH_PROTECTION: _branch_protection,
-    GitHubCheck.SECRET_SCANNING: _secret_scanning,
-    GitHubCheck.CUSTOM_LABELS: _custom_labels,
-    GitHubCheck.FAST_CI: _fast_ci,
-    GitHubCheck.RELEASE_FREQUENCY: _release_frequency,
+HOSTING_CHECK_STRATEGIES: Mapping[HostingCheck, HostingCheckStrategy] = {
+    HostingCheck.BRANCH_PROTECTION: _branch_protection,
+    HostingCheck.SECRET_SCANNING: _secret_scanning,
+    HostingCheck.CUSTOM_LABELS: _custom_labels,
+    HostingCheck.FAST_CI: _fast_ci,
+    HostingCheck.RELEASE_FREQUENCY: _release_frequency,
 }
 
 

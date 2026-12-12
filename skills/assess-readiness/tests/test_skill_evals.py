@@ -9,7 +9,7 @@ import pytest
 from eval_fixture import load_fixture
 from fakes import InMemoryRepoFiles
 from readiness.assessment import build_assessment
-from readiness.model import NO_JUDGEMENTS, UNAVAILABLE_GITHUB_FACTS, AppPath
+from readiness.model import NO_JUDGEMENTS, UNAVAILABLE_HOSTING_FACTS, AppPath
 from readiness.rubric import load_rubric
 
 SKILLS_DIR = Path(__file__).resolve().parents[2]
@@ -63,7 +63,7 @@ def assess_fixture(name: str, apps: tuple[str, ...] = (".",)) -> FixtureAssessme
         rubric=load_rubric(CRITERIA.read_text(encoding="utf-8")),
         files=InMemoryRepoFiles(fixture.files),
         apps=tuple(AppPath(app) for app in apps),
-        facts=UNAVAILABLE_GITHUB_FACTS,
+        facts=UNAVAILABLE_HOSTING_FACTS,
         judgements=NO_JUDGEMENTS,
         assessed_at=datetime(2026, 12, 12, tzinfo=UTC),
         repository=name,

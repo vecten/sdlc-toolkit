@@ -55,11 +55,16 @@ class FixMode(StrEnum):
 
 
 class Platform(StrEnum):
+    """Code-hosting platforms; Gitea covers Forgejo and Codeberg."""
+
     GITHUB = "github"
     GITLAB = "gitlab"
+    GITEA = "gitea"
+    BITBUCKET = "bitbucket"
+    AZURE_DEVOPS = "azure_devops"
 
 
-class GitHubCheck(StrEnum):
+class HostingCheck(StrEnum):
     BRANCH_PROTECTION = "branch_protection"
     SECRET_SCANNING = "secret_scanning"
     CUSTOM_LABELS = "custom_labels"
@@ -93,7 +98,7 @@ class Criterion:
     file_matches: tuple[FileMatch, ...] = ()
     # Any match fails the criterion, e.g. an unfilled template marker in a file that exists.
     forbidden: tuple[FileMatch, ...] = ()
-    github_check: GitHubCheck | None = None
+    hosting_check: HostingCheck | None = None
     needs_judgement: bool = False
     inherit_from_root: bool = False
 
@@ -105,7 +110,7 @@ class Rubric:
 
 
 @dataclass(frozen=True, slots=True)
-class GitHubFacts:
+class HostingFacts:
     """What the GitHub API told us; None marks an unreadable fact, with the reason in notes."""
 
     branch_protected: bool | None
@@ -116,7 +121,7 @@ class GitHubFacts:
     notes: tuple[str, ...] = ()
 
 
-UNAVAILABLE_GITHUB_FACTS = GitHubFacts(
+UNAVAILABLE_HOSTING_FACTS = HostingFacts(
     branch_protected=None,
     secret_scanning_enabled=None,
     label_names=None,
@@ -181,7 +186,7 @@ class Assessment:
     achieved_level: Level
     level_summaries: tuple[LevelSummary, ...]
     results: tuple[CriterionResult, ...]
-    github_notes: tuple[str, ...]
+    hosting_notes: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)

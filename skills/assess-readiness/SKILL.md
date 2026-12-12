@@ -13,7 +13,7 @@ description: >
 
 Score one or more repositories against the rubric in `criteria.toml` (next to this file) and report the level reached, the gaps blocking the next level, and what changed since a previous report.
 
-The scanner (`scripts/assess_readiness.py`, standard library only) reads tracked files at one git ref and GitHub settings through `gh api`. It decides what files can prove; the criteria it cannot settle come back as `needs_review` or `unknown`, and you settle them with a **judgement** backed by evidence from the code.
+The scanner (`scripts/assess_readiness.py`, standard library only) reads tracked files at one git ref and hosting settings through the platform CLI (`gh` for GitHub, `glab` for GitLab; on other platforms those facts are `unknown` until judged). It decides what files can prove; the criteria it cannot settle come back as `needs_review` or `unknown`, and you settle them with a **judgement** backed by evidence from the code.
 
 ## Config dependency
 
@@ -54,7 +54,7 @@ uv run <this-skill-dir>/scripts/assess_readiness.py \
   --json-out <tmp>/report.json --markdown-out <tmp>/report.md
 ```
 
-`python3` 3.13+ runs it too. Exit codes: `0` assessed, `2` invalid input (message names the bad argument or file), `3` repo unreadable. Logs are JSON on stderr. The GitHub repo is read from the `origin` remote; pass `--github-repo owner/name` or `--no-github` otherwise. Settings that need admin access (secret scanning) come back `unknown`: say so in the summary.
+`python3` 3.13+ runs it too. Exit codes: `0` assessed, `2` invalid input (message names the bad argument or file), `3` repo unreadable. Logs are JSON on stderr. The hosting platform is read from the `origin` remote; pass `--remote <url>` or `--no-hosting` otherwise. Settings that need admin access (secret scanning) come back `unknown`: say so in the summary.
 
 Done when: the script exits `0` and `report.json` exists.
 

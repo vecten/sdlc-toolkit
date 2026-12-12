@@ -1,4 +1,4 @@
-"""Adapters reading a repository through the git CLI and its GitHub settings through the gh CLI."""
+"""Adapters: a repository through the git CLI, its hosting settings through the platform CLI."""
 
 import json
 import logging
@@ -11,36 +11,57 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import quote
 
 from readiness.generators import GeneratedFile
-from readiness.model import GitHubFacts, Platform
+from readiness.model import HostingFacts, Platform
 
 COMMAND_TIMEOUT_SECONDS = 60
 GREP_PATHS_PER_CALL = 200
 GIT_GREP_NO_MATCH = 1
 RECENT_PR_COMMITS = 20
 REPOSITORY_NAME = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-GITHUB_REMOTE = re.compile(
-    r"^(?:https://|ssh://git@|git@)github\.com[:/](?P<owner>[A-Za-z0-9_.-]+)/(?P<name>[A-Za-z0-9_.-]+?)(?:\.git)?/?$"
+SCP_REMOTE = re.compile(r"^[\w.-]+@(?P<host>[^:/]+):(?P<path>.+)$")
+URL_REMOTE = re.compile(r"^[a-z+]+://(?:[^@/]+@)?(?P<host>[^:/]+)(?::\d+)?/(?P<path>.+)$")
+# Host fragments mapping a remote to its platform; self-hosted instances usually keep the name.
+PLATFORM_HOSTS: tuple[tuple[str, Platform], ...] = (
+    ("github", Platform.GITHUB),
+    ("gitlab", Platform.GITLAB),
+    ("codeberg", Platform.GITEA),
+    ("gitea", Platform.GITEA),
+    ("forgejo", Platform.GITEA),
+    ("bitbucket", Platform.BITBUCKET),
+    ("dev.azure.com", Platform.AZURE_DEVOPS),
+    ("visualstudio.com", Platform.AZURE_DEVOPS),
 )
 
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True, slots=True)
+class HostedRepository:
+    platform: Platform
+    host: str
+    path: str
+
+
+def hosted_repository_from_remote(url: str) -> HostedRepository | None:
+    """Platform, host and repository path of a remote URL; None for an unrecognised host."""
+    text = url.strip()
+    match = URL_REMOTE.match(text) or SCP_REMOTE.match(text)
+    if match is None:
+        return None
+    host = match["host"].lower()
+    platform = next((platform for fragment, platform in PLATFORM_HOSTS if fragment in host), None)
+    if platform is None:
+        return None
+    path = match["path"].strip("/").removesuffix(".git")
+    return HostedRepository(platform=platform, host=host, path=path)
+
+
 def platform_from_remote(url: str) -> Platform | None:
-    """The hosting platform of a remote URL; None for hosts this toolkit has no templates for."""
-    host = re.sub(r"^[a-z+]+://", "", url.strip()).split("@")[-1].split("/")[0].split(":")[0]
-    if host == "github.com" or host.endswith(".github.com"):
-        return Platform.GITHUB
-    if "gitlab" in host:
-        return Platform.GITLAB
-    return None
-
-
-def github_repository_from_remote(url: str) -> str | None:
-    """owner/name for a github.com remote URL; None for any other host."""
-    match = GITHUB_REMOTE.match(url.strip())
-    return None if match is None else f"{match['owner']}/{match['name']}"
+    hosted = hosted_repository_from_remote(url)
+    return None if hosted is None else hosted.platform
 
 
 class SourceError(RuntimeError):
@@ -146,7 +167,7 @@ class _ApiCallFailedError(Exception):
     pass
 
 
-class GhCliGitHubFactsSource:
+class GitHubCliFactsSource:
     """Reads GitHub settings with `gh api`; a fact it cannot read stays None with a note why."""
 
     def __init__(self, repository: str, runner: CommandRunner) -> None:
@@ -155,18 +176,18 @@ class GhCliGitHubFactsSource:
         self._repository = repository
         self._runner = runner
 
-    def fetch(self) -> GitHubFacts:
+    def fetch(self) -> HostingFacts:
         notes: list[str] = []
         base = f"repos/{self._repository}"
         try:
             repo = self._json(base)
         except _ApiCallFailedError as error:
-            return GitHubFacts(None, None, None, None, None, notes=(f"repository: {error}",))
+            return HostingFacts(None, None, None, None, None, notes=(f"repository: {error}",))
         if not isinstance(repo, dict):
             raise SourceError(f"gh api {base}: expected an object, got {type(repo).__name__}")
         default_branch = str(repo.get("default_branch", "main"))
 
-        return GitHubFacts(
+        return HostingFacts(
             branch_protected=self._attempt(
                 "branch protection", notes, lambda: self._branch_protected(base, default_branch)
             ),
@@ -299,3 +320,116 @@ class WorkingTreeWriter:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(file.content, encoding="utf-8")
             logger.info("wrote generated file", extra={"path": file.path})
+
+
+class HostingFactsSource(Protocol):
+    def fetch(self) -> HostingFacts: ...
+
+
+class GitLabCliFactsSource:
+    """Reads GitLab project settings with `glab api`; unreadable facts stay None with a note."""
+
+    def __init__(self, host: str, project_path: str, runner: CommandRunner) -> None:
+        self._host = host
+        self._project = f"projects/{quote(project_path, safe='')}"
+        self._runner = runner
+
+    def fetch(self) -> HostingFacts:
+        notes = [
+            "secret scanning: GitLab secret detection and push protection are project settings "
+            "or a CI template; the CI configuration is checked instead"
+        ]
+        try:
+            project = self._json(self._project)
+        except _ApiCallFailedError as error:
+            return HostingFacts(None, None, None, None, None, notes=(f"project: {error}",))
+        branch = str(project.get("default_branch", "main")) if isinstance(project, dict) else "main"
+        return HostingFacts(
+            branch_protected=self._attempt(
+                "branch protection", notes, lambda: self._protected(branch)
+            ),
+            secret_scanning_enabled=None,
+            label_names=self._attempt("labels", notes, self._labels),
+            release_dates=self._attempt("releases", notes, self._releases),
+            pr_feedback_minutes=self._attempt("merge request pipelines", notes, self._pipelines),
+            notes=tuple(notes),
+        )
+
+    def _attempt[T](self, what: str, notes: list[str], read: "_Reader[T]") -> T | None:
+        try:
+            return read()
+        except _ApiCallFailedError as error:
+            notes.append(f"{what}: {error}")
+            return None
+
+    def _protected(self, branch: str) -> bool:
+        try:
+            self._json(f"{self._project}/protected_branches/{quote(branch, safe='')}")
+        except _ApiCallFailedError as error:
+            if "404" in str(error):
+                return False
+            raise
+        return True
+
+    def _labels(self) -> tuple[str, ...]:
+        labels = self._json(f"{self._project}/labels?per_page=100")
+        if not isinstance(labels, list):
+            raise _ApiCallFailedError(f"expected a list of labels, got {labels!r:.80}")
+        return tuple(
+            str(label["name"]) for label in labels if isinstance(label, dict) and "name" in label
+        )
+
+    def _releases(self) -> tuple[datetime, ...]:
+        releases = self._json(f"{self._project}/releases?per_page=100")
+        if not isinstance(releases, list):
+            raise _ApiCallFailedError(f"expected a list of releases, got {releases!r:.80}")
+        return tuple(
+            datetime.fromisoformat(release["released_at"])
+            for release in releases
+            if isinstance(release, dict) and isinstance(release.get("released_at"), str)
+        )
+
+    def _pipelines(self) -> tuple[float, ...]:
+        pipelines = self._json(
+            f"{self._project}/pipelines?source=merge_request_event&status=success&per_page=100"
+        )
+        if not isinstance(pipelines, list):
+            raise _ApiCallFailedError(f"expected a list of pipelines, got {pipelines!r:.80}")
+        slowest: dict[str, float] = defaultdict(float)
+        for pipeline in pipelines:
+            if not isinstance(pipeline, dict):
+                continue
+            started, finished = pipeline.get("created_at"), pipeline.get("updated_at")
+            if not isinstance(started, str) or not isinstance(finished, str):
+                continue
+            minutes = (
+                datetime.fromisoformat(finished) - datetime.fromisoformat(started)
+            ).total_seconds() / 60
+            sha = str(pipeline.get("sha"))
+            slowest[sha] = max(slowest[sha], minutes)
+        return tuple(list(slowest.values())[:RECENT_PR_COMMITS])
+
+    def _json(self, endpoint: str) -> object:
+        result = self._runner.run(["glab", "api", "--hostname", self._host, endpoint])
+        if result.returncode != 0:
+            first_line = (result.stderr.strip().splitlines() or [f"exit {result.returncode}"])[0]
+            raise _ApiCallFailedError(f"glab api failed: {first_line}")
+        try:
+            return json.loads(result.stdout)
+        except json.JSONDecodeError as error:
+            raise _ApiCallFailedError(
+                f"glab api {endpoint} returned invalid JSON: {error}"
+            ) from error
+
+
+def hosting_facts_source(
+    hosted: HostedRepository, runner: CommandRunner
+) -> HostingFactsSource | None:
+    """The facts adapter for a platform; None where no CLI adapter exists yet."""
+    match hosted.platform:
+        case Platform.GITHUB:
+            return GitHubCliFactsSource(hosted.path, runner)
+        case Platform.GITLAB:
+            return GitLabCliFactsSource(hosted.host, hosted.path, runner)
+        case _:
+            return None

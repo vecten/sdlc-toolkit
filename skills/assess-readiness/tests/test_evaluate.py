@@ -2,7 +2,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fakes import InMemoryRepoFiles, criterion, github_facts
+from fakes import InMemoryRepoFiles, criterion, hosting_facts
 from readiness.evaluate import evaluate, missing_apps
 from readiness.model import (
     NO_JUDGEMENTS,
@@ -10,8 +10,8 @@ from readiness.model import (
     AppPath,
     CriterionId,
     FileMatch,
-    GitHubCheck,
-    GitHubFacts,
+    HostingCheck,
+    HostingFacts,
     Judgement,
     Judgements,
     Outcome,
@@ -27,14 +27,14 @@ def outcomes(
     files: dict[str, str],
     *,
     apps: tuple[AppPath, ...] = (ROOT_APP,),
-    facts: GitHubFacts | None = None,
+    facts: HostingFacts | None = None,
     judgements: Judgements = NO_JUDGEMENTS,
 ) -> dict[tuple[str, str], Outcome]:
     results = evaluate(
         Rubric(version="test", criteria=tuple(criteria)),
         InMemoryRepoFiles(files),
         apps=apps,
-        facts=facts or github_facts(),
+        facts=facts or hosting_facts(),
         judgements=judgements,
         now=NOW,
     )
@@ -167,7 +167,7 @@ def test_a_judged_result_carries_the_rationale_as_evidence() -> None:
         Rubric(version="test", criteria=(README,)),
         InMemoryRepoFiles({}),
         apps=(ROOT_APP,),
-        facts=github_facts(),
+        facts=hosting_facts(),
         judgements=judgements,
         now=NOW,
     )
@@ -175,7 +175,7 @@ def test_a_judged_result_carries_the_rationale_as_evidence() -> None:
     assert "README.rst is the readme" in result.app_results[0].evidence[0]
 
 
-BRANCH_PROTECTION = criterion("branch_protection", github_check=GitHubCheck.BRANCH_PROTECTION)
+BRANCH_PROTECTION = criterion("branch_protection", hosting_check=HostingCheck.BRANCH_PROTECTION)
 
 
 @pytest.mark.parametrize(
@@ -185,13 +185,13 @@ BRANCH_PROTECTION = criterion("branch_protection", github_check=GitHubCheck.BRAN
 def test_branch_protection_follows_the_github_fact(
     protected: bool | None, expected: Outcome
 ) -> None:
-    facts = github_facts(branch_protected=protected)
+    facts = hosting_facts(branch_protected=protected)
     assert outcomes([BRANCH_PROTECTION], {}, facts=facts)[("branch_protection", ".")] is expected
 
 
 SECRET_SCANNING = criterion(
     "secret_scanning",
-    github_check=GitHubCheck.SECRET_SCANNING,
+    hosting_check=HostingCheck.SECRET_SCANNING,
     file_matches=[FileMatch(globs=(".github/workflows/*",), contains="gitleaks")],
 )
 
@@ -202,7 +202,7 @@ def test_a_file_match_passes_even_when_the_github_fact_is_unknown() -> None:
 
 
 def test_the_github_fact_passes_when_files_do_not() -> None:
-    facts = github_facts(secret_scanning_enabled=True)
+    facts = hosting_facts(secret_scanning_enabled=True)
     assert outcomes([SECRET_SCANNING], {}, facts=facts)[("secret_scanning", ".")] is Outcome.PASS
 
 
@@ -211,25 +211,25 @@ def test_no_file_match_and_an_unknown_github_fact_is_unknown() -> None:
 
 
 def test_no_file_match_and_a_negative_github_fact_fails() -> None:
-    facts = github_facts(secret_scanning_enabled=False)
+    facts = hosting_facts(secret_scanning_enabled=False)
     assert outcomes([SECRET_SCANNING], {}, facts=facts)[("secret_scanning", ".")] is Outcome.FAIL
 
 
-LABELS = criterion("issue_labels", github_check=GitHubCheck.CUSTOM_LABELS)
+LABELS = criterion("issue_labels", hosting_check=HostingCheck.CUSTOM_LABELS)
 
 
 def test_only_github_default_labels_fail() -> None:
     defaults = ["bug", "documentation", "duplicate", "enhancement", "good first issue"]
-    facts = github_facts(label_names=defaults)
+    facts = hosting_facts(label_names=defaults)
     assert outcomes([LABELS], {}, facts=facts)[("issue_labels", ".")] is Outcome.FAIL
 
 
 def test_a_label_beyond_the_defaults_passes() -> None:
-    facts = github_facts(label_names=["bug", "area: billing"])
+    facts = hosting_facts(label_names=["bug", "area: billing"])
     assert outcomes([LABELS], {}, facts=facts)[("issue_labels", ".")] is Outcome.PASS
 
 
-FAST_CI = criterion("fast_ci", github_check=GitHubCheck.FAST_CI)
+FAST_CI = criterion("fast_ci", hosting_check=HostingCheck.FAST_CI)
 
 
 @pytest.mark.parametrize(
@@ -241,22 +241,22 @@ FAST_CI = criterion("fast_ci", github_check=GitHubCheck.FAST_CI)
     ],
 )
 def test_fast_ci_uses_the_median_feedback_time(minutes: list[float], expected: Outcome) -> None:
-    facts = github_facts(pr_feedback_minutes=minutes)
+    facts = hosting_facts(pr_feedback_minutes=minutes)
     assert outcomes([FAST_CI], {}, facts=facts)[("fast_ci", ".")] is expected
 
 
-RELEASES = criterion("release_frequency", github_check=GitHubCheck.RELEASE_FREQUENCY)
+RELEASES = criterion("release_frequency", hosting_check=HostingCheck.RELEASE_FREQUENCY)
 
 
 def test_three_releases_in_ninety_days_pass() -> None:
     dates = [NOW - timedelta(days=days) for days in (1, 40, 89)]
-    facts = github_facts(release_dates=dates)
+    facts = hosting_facts(release_dates=dates)
     assert outcomes([RELEASES], {}, facts=facts)[("release_frequency", ".")] is Outcome.PASS
 
 
 def test_releases_older_than_ninety_days_do_not_count() -> None:
     dates = [NOW - timedelta(days=days) for days in (1, 40, 91)]
-    facts = github_facts(release_dates=dates)
+    facts = hosting_facts(release_dates=dates)
     assert outcomes([RELEASES], {}, facts=facts)[("release_frequency", ".")] is Outcome.FAIL
 
 
@@ -297,7 +297,7 @@ def test_a_forbidden_match_names_the_file_as_evidence() -> None:
         Rubric(version="test", criteria=(agents,)),
         InMemoryRepoFiles({"AGENTS.md": "<!-- fill: purpose -->"}),
         apps=(ROOT_APP,),
-        facts=github_facts(),
+        facts=hosting_facts(),
         judgements=NO_JUDGEMENTS,
         now=NOW,
     )

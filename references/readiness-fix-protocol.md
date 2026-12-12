@@ -9,6 +9,20 @@ The tools live in `skills/assess-readiness/scripts/` of this plugin (stdlib Pyth
 - `fix_readiness.py facts --repo <dir>`: JSON facts: stack (ecosystem, directory, package manager, workspace root), environment variables read in runtime code, task-runner commands, top-level directories.
 - `fix_readiness.py scaffold <generator> --repo <dir> [--write]`: generates files (`dependency-updates`, `pr-template`, `issue-templates`, `labels`, `env-template`, `devcontainer`, `codeowners`, `agents-md`). Without `--write` it prints them; with `--write` it writes them and refuses to overwrite any file. Exit codes: `0` done, `2` invalid input, `3` repo unreadable, `4` refused (nothing written).
 
+## Hosting platforms
+
+Nothing here assumes one platform. The platform comes from the `origin` remote (override with `--platform`); generators write each platform's own paths and refuse, with the reason, what a platform keeps in its settings instead of the repository.
+
+| Platform | CLI for facts and settings | Native CI (workflow lint) | Settings kept as code |
+|---|---|---|---|
+| GitHub | `gh` | GitHub Actions (actionlint, zizmor) | rulesets JSON, `.github/` templates, CODEOWNERS |
+| GitLab (incl. self-hosted) | `glab` | GitLab CI (`glab ci lint`) | `.gitlab/` templates, CODEOWNERS; protected branches and approval rules via the GitLab Terraform provider |
+| Gitea / Forgejo / Codeberg | `tea` | Gitea/Forgejo Actions (actionlint) | `.gitea/` templates, CODEOWNERS; branch protection by an admin |
+| Bitbucket | REST API (no official CLI) | Bitbucket Pipelines | `.bitbucket/CODEOWNERS`; branch restrictions, default reviewers and PR template in settings |
+| Azure DevOps | `az repos` / `az pipelines` | Azure Pipelines | `.azuredevops/` PR template; branch policies in settings |
+
+`assess_readiness.py` reads hosting facts (branch protection, labels, releases, CI timings) through `gh` or `glab`; on other platforms those facts come back `unknown`, to settle as judgements. Use the platform's CLI wherever a step reads or changes the platform, and the platform's change-request name (pull request, merge request) in messages to the user.
+
 ## 1. Scope
 
 Take the criteria to fix from the fix plan, or from the user. For each, note its mode in `skills/assess-readiness/criteria.toml` (`fix_mode`) and the failing apps from the report.

@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from readiness.evaluate import RepoFiles, evaluate
-from readiness.model import AppPath, Assessment, GitHubFacts, Judgements, Rubric
+from readiness.model import AppPath, Assessment, HostingFacts, Judgements, Rubric
 from readiness.scoring import achieved_level, summarize_levels
 
 
@@ -13,7 +13,7 @@ def build_assessment(
     rubric: Rubric,
     files: RepoFiles,
     apps: Sequence[AppPath],
-    facts: GitHubFacts,
+    facts: HostingFacts,
     judgements: Judgements,
     assessed_at: datetime,
     repository: str,
@@ -34,5 +34,5 @@ def build_assessment(
         achieved_level=achieved_level(summaries),
         level_summaries=summaries,
         results=results,
-        github_notes=facts.notes,
+        hosting_notes=facts.notes,
     )

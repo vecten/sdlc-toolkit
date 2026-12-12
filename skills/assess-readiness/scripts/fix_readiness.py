@@ -214,6 +214,7 @@ def _dependency_updates(request: ScaffoldRequest) -> tuple[GeneratedFile, ...]:
         request.stack(),
         UpdateTool(request.arguments.tool),
         automerge=request.arguments.automerge,
+        platform=request.platform(),
     )
 
 

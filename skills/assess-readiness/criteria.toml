@@ -19,7 +19,7 @@
 # Bump `version` whenever a criterion is added, removed or its pass condition changes, so
 # reports stay comparable.
 
-version = "2026.12.3"
+version = "2026.12.4"
 
 # ---------------------------------------------------------------- Level 1: Functional
 
@@ -86,7 +86,7 @@ globs = [".prettierrc*", "prettier.config.*", "biome.json", "biome.jsonc", "rust
 globs = ["pyproject.toml"]
 contains = '^\[tool\.(ruff\.format|black)'
 [[criteria.files]]
-globs = ["Makefile", "justfile", "Taskfile.yml", "package.json", ".pre-commit-config.yaml", ".github/workflows/*.yml", ".github/workflows/*.yaml"]
+globs = ["Makefile", "justfile", "Taskfile.yml", "package.json", ".pre-commit-config.yaml", ".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
 contains = 'ruff format|prettier|black |gofmt|cargo fmt|biome format|biome check|dprint'
 
 [[criteria]]
@@ -254,8 +254,8 @@ remediation = "Run lint and tests in CI on every pull request."
 fixers = ["fix-ci-pipeline"]
 fix_mode = "automated"
 [[criteria.files]]
-globs = [".github/workflows/*.yml", ".github/workflows/*.yaml"]
-contains = 'pull_request'
+globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
+contains = 'pull_request|merge_request|pull-requests|pr:'
 [[criteria.files]]
 globs = [".gitlab-ci.yml", ".circleci/config.yml", "azure-pipelines.yml", "bitbucket-pipelines.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
 
@@ -265,7 +265,7 @@ title = "Default branch protected (reviews required)"
 pillar = "security"
 level = 2
 scope = "repository"
-github = "branch_protection"
+hosting = "branch_protection"
 remediation = "Protect the default branch with a ruleset requiring pull requests and passing checks."
 fixers = ["fix-repo-governance"]
 fix_mode = "guidance"
@@ -280,7 +280,7 @@ remediation = "Add CODEOWNERS so changes route to the right reviewers."
 fixers = ["fix-repo-governance"]
 fix_mode = "interactive"
 [[criteria.files]]
-globs = ["CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".gitlab/CODEOWNERS"]
+globs = ["CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".gitlab/CODEOWNERS", ".gitea/CODEOWNERS", ".bitbucket/CODEOWNERS"]
 
 [[criteria]]
 id = "issue_templates"
@@ -292,7 +292,7 @@ remediation = "Add .github/ISSUE_TEMPLATE forms so issues arrive with what an ag
 fixers = ["fix-repo-governance"]
 fix_mode = "automated"
 [[criteria.files]]
-globs = [".github/ISSUE_TEMPLATE/*", ".github/ISSUE_TEMPLATE.md", ".gitlab/issue_templates/*"]
+globs = [".github/ISSUE_TEMPLATE/*", ".github/ISSUE_TEMPLATE.md", ".gitlab/issue_templates/*", ".gitea/ISSUE_TEMPLATE/*", ".gitea/issue_template/*"]
 
 [[criteria]]
 id = "pr_template"
@@ -304,7 +304,7 @@ remediation = "Add .github/pull_request_template.md with summary, testing and ri
 fixers = ["fix-repo-governance"]
 fix_mode = "automated"
 [[criteria.files]]
-globs = [".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md", ".github/PULL_REQUEST_TEMPLATE/*", "pull_request_template.md", "docs/pull_request_template.md", ".gitlab/merge_request_templates/*"]
+globs = [".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md", ".github/PULL_REQUEST_TEMPLATE/*", "pull_request_template.md", "docs/pull_request_template.md", ".gitlab/merge_request_templates/*", ".gitea/pull_request_template.md", ".gitea/PULL_REQUEST_TEMPLATE.md", ".azuredevops/pull_request_template.md", ".azuredevops/pull_request_template/*"]
 
 # ---------------------------------------------------------------- Level 3: Standardized
 
@@ -329,15 +329,15 @@ title = "Secret scanning"
 pillar = "security"
 level = 3
 scope = "repository"
-github = "secret_scanning"
+hosting = "secret_scanning"
 remediation = "Run gitleaks/trufflehog in CI and pre-commit, and enable GitHub secret scanning with push protection."
 fixers = ["fix-supply-chain-security"]
 fix_mode = "interactive"
 [[criteria.files]]
 globs = [".gitleaks.toml", ".gitleaksignore", ".secrets.baseline", ".trufflehog*"]
 [[criteria.files]]
-globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".pre-commit-config.yaml", ".gitlab-ci.yml", "Makefile"]
-contains = 'gitleaks|trufflehog|detect-secrets|ggshield|secretlint'
+globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".pre-commit-config.yaml", ".gitlab-ci.yml", "Makefile", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
+contains = 'gitleaks|trufflehog|detect-secrets|ggshield|secretlint|Secret-Detection'
 
 [[criteria]]
 id = "dependency_scanning"
@@ -349,8 +349,8 @@ remediation = "Scan dependencies for known vulnerabilities in CI (uv audit/pip-a
 fixers = ["fix-supply-chain-security"]
 fix_mode = "automated"
 [[criteria.files]]
-globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", "Makefile"]
-contains = 'pip-audit|uv audit|npm audit|pnpm audit|yarn audit|osv-scanner|trivy|snyk|grype|dependency-review-action|govulncheck|cargo audit|cargo deny'
+globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", "Makefile", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
+contains = 'pip-audit|uv audit|npm audit|pnpm audit|yarn audit|osv-scanner|trivy|snyk|grype|dependency-review-action|govulncheck|cargo audit|cargo deny|Dependency-Scanning'
 
 [[criteria]]
 id = "static_analysis_security"
@@ -362,8 +362,8 @@ remediation = "Add CodeQL, Semgrep or a language SAST tool (bandit, gosec) to CI
 fixers = ["fix-supply-chain-security"]
 fix_mode = "automated"
 [[criteria.files]]
-globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".pre-commit-config.yaml", "pyproject.toml", "Makefile"]
-contains = 'codeql|semgrep|bandit|gosec|sonar'
+globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".pre-commit-config.yaml", "pyproject.toml", "Makefile", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
+contains = 'codeql|semgrep|bandit|gosec|sonar|Jobs/SAST|SAST.gitlab-ci'
 ignore_case = true
 
 [[criteria]]
@@ -469,7 +469,7 @@ title = "Issue labelling scheme"
 pillar = "task_discovery"
 level = 3
 scope = "repository"
-github = "custom_labels"
+hosting = "custom_labels"
 remediation = "Define labels for type, area and priority beyond GitHub's defaults, and apply them in issue templates."
 fixers = ["fix-repo-governance"]
 fix_mode = "interactive"
@@ -484,7 +484,7 @@ remediation = "Publish releases from CI on tags (release-please, semantic-releas
 fixers = ["fix-ci-pipeline"]
 fix_mode = "interactive"
 [[criteria.files]]
-globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml"]
+globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
 contains = 'release-please|semantic-release|goreleaser|changesets|gh-action-pypi-publish|uv publish|npm publish|docker/build-push-action|softprops/action-gh-release|gh release create'
 [[criteria.files]]
 globs = [".releaserc*", "release-please-config.json", ".goreleaser.y*ml", ".changeset/config.json"]
@@ -497,7 +497,7 @@ title = "Fast CI feedback (median PR checks within 10 minutes)"
 pillar = "build_system"
 level = 4
 scope = "repository"
-github = "fast_ci"
+hosting = "fast_ci"
 remediation = "Cut PR feedback below 10 minutes: cache dependencies, parallelise tests, move slow suites off the PR path."
 fixers = ["fix-ci-pipeline"]
 fix_mode = "interactive"
@@ -508,7 +508,7 @@ title = "Regular releases (3+ in the last 90 days)"
 pillar = "build_system"
 level = 4
 scope = "repository"
-github = "release_frequency"
+hosting = "release_frequency"
 remediation = "Release in small, frequent increments; automate the release so it is cheap to cut."
 fixers = ["fix-ci-pipeline"]
 fix_mode = "guidance"
@@ -524,7 +524,7 @@ remediation = "Detect flaky tests (reruns with reporting, randomised order, a qu
 fixers = ["fix-test-suite"]
 fix_mode = "interactive"
 [[criteria.files]]
-globs = ["pyproject.toml", "pytest.ini", "setup.cfg", "package.json", "**/*.config.ts", "**/*.config.js", ".github/workflows/*.yml", ".github/workflows/*.yaml"]
+globs = ["pyproject.toml", "pytest.ini", "setup.cfg", "package.json", "**/*.config.ts", "**/*.config.js", ".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
 contains = 'pytest-rerunfailures|--reruns|flaky|quarantine|retryTimes|retries:|pytest-randomly|buildpulse|trunk-io|test-retry'
 
 [[criteria]]
@@ -538,7 +538,7 @@ remediation = "Measure coverage in CI and fail on drops (pytest-cov fail_under, 
 fixers = ["fix-test-suite", "fix-ci-pipeline"]
 fix_mode = "automated"
 [[criteria.files]]
-globs = ["pyproject.toml", ".coveragerc", "setup.cfg", "package.json", "jest.config.*", "vitest.config.*", "codecov.yml", ".codecov.yml", "Makefile", ".github/workflows/*.yml", ".github/workflows/*.yaml"]
+globs = ["pyproject.toml", ".coveragerc", "setup.cfg", "package.json", "jest.config.*", "vitest.config.*", "codecov.yml", ".codecov.yml", "Makefile", ".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
 contains = 'pytest-cov|--cov|coverage|codecov|coveralls|c8 |nyc|tarpaulin|-coverprofile|llvm-cov'
 
 [[criteria]]
@@ -595,7 +595,7 @@ remediation = "Run coding agents from CI for review, issue triage or automated f
 fixers = ["fix-agent-automation"]
 fix_mode = "interactive"
 [[criteria.files]]
-globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml"]
+globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
 contains = 'claude-code-action|claude-code-base-action|openai/codex-action|codex exec|factory-ai|droid exec|copilot|cursor-agent|aider'
 ignore_case = true
 
@@ -609,10 +609,10 @@ remediation = "Auto-merge patch-level dependency updates that pass CI (Renovate 
 fixers = ["fix-supply-chain-security"]
 fix_mode = "interactive"
 [[criteria.files]]
-globs = ["renovate.json", "renovate.json5", ".renovaterc", ".renovaterc.json", ".github/renovate.json", ".github/renovate.json5", ".github/workflows/*.yml", ".github/workflows/*.yaml"]
+globs = ["renovate.json", "renovate.json5", ".renovaterc", ".renovaterc.json", ".github/renovate.json", ".github/renovate.json5", ".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
 contains = 'automerge|auto-merge|gh pr merge --auto'
 [[criteria.forbid]]
-globs = [".github/workflows/*.yml", ".github/workflows/*.yaml"]
+globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
 contains = '<pin-to-commit-sha>'
 
 [[criteria]]
@@ -628,6 +628,6 @@ fix_mode = "guidance"
 [[criteria.files]]
 globs = ["**/evals/**", "**/*.eval.*", "promptfooconfig.*"]
 [[criteria.files]]
-globs = [".github/workflows/*.yml", ".github/workflows/*.yaml"]
+globs = [".github/workflows/*.yml", ".github/workflows/*.yaml", ".gitlab-ci.yml", ".gitlab/ci/*.yml", ".gitea/workflows/*.yml", ".gitea/workflows/*.yaml", ".forgejo/workflows/*.yml", ".forgejo/workflows/*.yaml", "bitbucket-pipelines.yml", "azure-pipelines.yml", ".azure-pipelines/*.yml", ".woodpecker.yml", ".woodpecker/*.yml", ".drone.yml", ".circleci/config.yml", ".buildkite/pipeline.yml", "Jenkinsfile"]
 contains = 'assess-readiness|readiness|evals'
 ignore_case = true

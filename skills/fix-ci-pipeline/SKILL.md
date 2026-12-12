@@ -10,7 +10,7 @@ description: >
 
 # Fix CI Pipeline
 
-The pipeline is the agent's referee: every change checked, feedback within minutes, releases cheap. Follow `references/readiness-fix-protocol.md` (this plugin). Keep the CI system the repo already uses; for a repo without one, use the platform's native CI (GitHub Actions, GitLab CI).
+The pipeline is the agent's referee: every change checked, feedback within minutes, releases cheap. Follow `references/readiness-fix-protocol.md` (this plugin). Keep the CI system the repo already uses; for a repo without one, use the platform's native CI (GitHub Actions, GitLab CI, Gitea/Forgejo Actions, Bitbucket Pipelines, Azure Pipelines: see the protocol's "Hosting platforms").
 
 ## Fixes
 
@@ -32,7 +32,7 @@ The pipeline is the agent's referee: every change checked, feedback within minut
 
 ### Step 1 — Measure
 
-Read the current workflows. For `fast_ci`, list the slowest jobs and steps from recent runs (`gh run view --log` or the CI's timing API).
+Read the current workflows. For `fast_ci`, list the slowest jobs and steps from recent runs (the platform CLI, e.g. `gh run view --log` or `glab ci view`, or the CI's timing API).
 
 Done when: you can name each job's duration and the critical path.
 
@@ -40,7 +40,7 @@ Done when: you can name each job's duration and the critical path.
 
 Make the changes for the criteria in scope. Every job gets a timeout and least-privilege permissions; every third-party action is pinned to a commit SHA.
 
-Done when: the workflow files parse (the CI's linter, e.g. actionlint or `gitlab-ci-lint`) and a pull request run is green.
+Done when: the workflow files parse (the CI's linter: actionlint for GitHub and Gitea/Forgejo Actions, `glab ci lint` for GitLab CI) and a pull request run is green.
 
 ### Step 3 — Verify
 

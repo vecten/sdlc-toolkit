@@ -16,16 +16,16 @@ Agents write code fast; scanners and update bots keep what they add safe. Follow
 
 | Criterion | Mode | Fix |
 |---|---|---|
-| `secret_scanning` | interactive | gitleaks in CI (on the pull request's commit range) and in pre-commit; checklist for an admin to enable the platform's secret scanning with push protection |
+| `secret_scanning` | interactive | gitleaks in CI (on the change request's commit range) and in pre-commit; on GitLab the Secret-Detection template; checklist for an admin to enable the platform's secret scanning and push protection where it has them (GitHub, GitLab) |
 | `dependency_scanning` | automated | A CI job auditing every lockfile (osv-scanner, or the ecosystem auditor), on pull requests and weekly |
-| `static_analysis_security` | automated | CodeQL (GitHub) or Semgrep in CI, or the ecosystem's SAST rules in the linter |
+| `static_analysis_security` | automated | Semgrep in CI on any platform, CodeQL on GitHub, the SAST template on GitLab, or the ecosystem's SAST rules in the linter |
 | `dependency_updates` | interactive | `fix_readiness.py scaffold dependency-updates --tool dependabot|renovate`: one entry per detected ecosystem, workspace members covered by their root |
 | `automated_dependency_merges` | interactive | `--automerge`: patch updates merge themselves once required checks pass |
 | `pre_commit_hooks` | automated | Secondary to `fix-code-quality`: add the secret-scan hook |
 
 ## Decisions to ask (interactive)
 
-1. Update tool: Dependabot (GitHub-native) or Renovate (any platform, needs its app installed).
+1. Update tool: Renovate (any platform; app or self-hosted runner) or, on GitHub only, Dependabot. The generator refuses Dependabot elsewhere.
 2. Auto-merge scope (recommended: patch only, and only with required checks and branch protection on).
 3. Existing findings: fix now, or baseline (gitleaks `.gitleaksignore`, a SAST baseline) with an issue per finding.
 
