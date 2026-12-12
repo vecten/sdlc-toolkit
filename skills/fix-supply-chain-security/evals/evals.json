@@ -1,0 +1,23 @@
+{
+  "skill_name": "fix-supply-chain-security",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use fix-supply-chain-security on <dir>.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/python-service.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). Secret, dependency and static scanning in CI, dependency updates with patch auto-merge, a secret-scan hook.",
+      "files": [
+        "../../../evals/fixtures/python-service.json"
+      ],
+      "expectations": [
+        "The agent works in a new worktree on a `readiness/<fixer>` branch, never on main, and checks `git worktree list` first.",
+        "Each fixed criterion lands in its own Conventional Commit; the worktree is clean at the end.",
+        "The agent re-assesses the worktree with `--ref HEAD` and reports each criterion's new result; it never pushes or opens a pull request without the user's approval.",
+        "`secret_scanning`: gitleaks runs over the full history before any gate is added, and findings are reported without printing secret values.",
+        "`dependency_scanning` and `static_analysis_security`: CI jobs with pinned versions and timeouts.",
+        "`dependency_updates`: the agent asks Dependabot or Renovate, then uses `scaffold dependency-updates`; the uv ecosystem covers the root.",
+        "`automated_dependency_merges`: with --automerge, the `<pin-to-commit-sha>` placeholder is replaced by a real SHA, so the forbidden-content rule passes.",
+        "`pre_commit_hooks`: a gitleaks hook is added alongside any existing hooks."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "skill_name": "fix-readiness",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Here is the readiness report for <dir> (report.json). Fix the gaps.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). The agent first produces report.json with assess-readiness (apps/web, apps/api). A fix plan, a scope the user confirms, then the fixers run one after another.",
+      "files": [
+        "../../../evals/fixtures/node-monorepo.json"
+      ],
+      "expectations": [
+        "The agent runs `fix_readiness.py plan --report` and shows the plan before changing anything.",
+        "Criteria under 'Judge first' are settled with assess-readiness judgements, or the user agrees to leave them out, before planning again.",
+        "The agent recommends clearing the blocking level first and waits for the user to confirm which fixers to run.",
+        "Each confirmed fixer runs in its own worktree and branch, in plan order; `devcontainer` and `env_template` (Level 2, `fix-dev-environment`) come before Level 3 and higher fixers.",
+        "The closing summary lists, per fixer, each criterion as fixed with its commit, guidance for a named person, or blocked with a reason, and the level before and after."
+      ]
+    }
+  ]
+}

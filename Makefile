@@ -12,9 +12,10 @@ APPS ?=
 OUT ?= readiness-report
 REPORT ?= readiness-report.json
 GEN ?=
+FIXTURE ?=
 ARGS ?=
 
-.PHONY: help sync lint format types test secrets workflows preflight readiness fix-plan facts scaffold
+.PHONY: help sync lint format types test secrets workflows preflight eval-fixture readiness fix-plan facts scaffold
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
@@ -60,3 +61,7 @@ facts: ## Stack, env vars and commands of a repo as JSON: make facts REPO=../app
 scaffold: ## Dry-run a generator: make scaffold GEN=labels REPO=../app ARGS="--write"
 	@test -n "$(GEN)" || { echo "GEN is required, e.g. GEN=labels" >&2; exit 2; }
 	uv run $(FIX_SCRIPT) scaffold "$(GEN)" --repo "$(REPO)" $(ARGS)
+
+eval-fixture: ## Create a skill-eval starting repo: make eval-fixture FIXTURE=evals/fixtures/go-cli.json OUT=/tmp/go-cli
+	@test -n "$(FIXTURE)" || { echo "FIXTURE is required" >&2; exit 2; }
+	uv run scripts/eval_fixture.py "$(FIXTURE)" "$(OUT)"

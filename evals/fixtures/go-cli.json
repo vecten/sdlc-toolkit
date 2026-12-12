@@ -1,0 +1,12 @@
+{
+  "description": "go-cli",
+  "files": {
+    "README.md": "# rates\n\nCLI that converts currency amounts.\n\n```\nmake build\n```\n",
+    "AGENTS.md": "# AGENTS.md\n\n<!-- fill: one paragraph on what this repository is, who uses it, and its status. -->\n\n## Commands\n\n- `make test`: Run the tests\n\n## Rules\n\n<!-- fill: constraints an agent must respect -->\n",
+    "go.mod": "module example.com/rates\n\ngo 1.23\n",
+    "go.sum": "",
+    "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n)\n\nfunc main() {\n\tfmt.Println(convert(1, os.Getenv(\"RATES_API_KEY\")))\n}\n\nfunc convert(amount float64, key string) float64 {\n\tif key == \"\" {\n\t\treturn amount\n\t}\n\treturn amount * 1.1\n}\n",
+    "main_test.go": "package main\n\nimport \"testing\"\n\nfunc TestConvertWithoutKey(t *testing.T) {\n\tif convert(2, \"\") != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n",
+    "Makefile": "build: ## Build the binary\n\tgo build -o bin/rates .\n\ntest: ## Run the tests\n\tgo test ./...\n"
+  }
+}

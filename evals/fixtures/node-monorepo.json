@@ -1,0 +1,15 @@
+{
+  "description": "node-monorepo",
+  "files": {
+    "README.md": "# shop\n\nStorefront (apps/web) and its API (apps/api).\n",
+    "package.json": "{\n  \"name\": \"shop\",\n  \"private\": true,\n  \"packageManager\": \"pnpm@9.15.0\"\n}\n",
+    "pnpm-workspace.yaml": "packages:\n  - \"apps/*\"\n",
+    "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+    "apps/web/package.json": "{\n  \"name\": \"web\",\n  \"scripts\": {\"build\": \"vite build\", \"dev\": \"vite\"}\n}\n",
+    "apps/web/src/main.ts": "const apiUrl = import.meta.env.VITE_API_URL;\nexport function greet(name: string): string {\n  return `hello ${name} from ${apiUrl}`;\n}\n",
+    "apps/api/package.json": "{\n  \"name\": \"api\",\n  \"scripts\": {\"test\": \"vitest run\", \"start\": \"node dist/server.js\"}\n}\n",
+    "apps/api/src/server.ts": "import http from 'node:http';\nconst port = Number(process.env.PORT ?? 3000);\nconst secret = process.env.SESSION_SECRET;\nhttp.createServer((_req, res) => { console.log('request'); res.end(secret ? 'ok' : 'unset'); }).listen(port);\n",
+    "apps/api/src/server.test.ts": "import { describe, it, expect } from 'vitest';\ndescribe('api', () => { it('runs', () => { expect(1).toBe(1); }); });\n",
+    "docker-compose.yml": "services:\n  db:\n    image: postgres:17\n    environment:\n      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local}\n"
+  }
+}

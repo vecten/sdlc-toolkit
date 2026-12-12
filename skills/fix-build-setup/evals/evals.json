@@ -1,0 +1,23 @@
+{
+  "skill_name": "fix-build-setup",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use fix-build-setup on <dir>.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). A task runner wrapping the pnpm commands, a pinned Node version, and a README development section.",
+      "files": [
+        "../../../evals/fixtures/node-monorepo.json"
+      ],
+      "expectations": [
+        "The agent works in a new worktree on a `readiness/<fixer>` branch, never on main, and checks `git worktree list` first.",
+        "Each fixed criterion lands in its own Conventional Commit; the worktree is clean at the end.",
+        "The agent re-assesses the worktree with `--ref HEAD` and reports each criterion's new result; it never pushes or opens a pull request without the user's approval.",
+        "The agent reads `fix_readiness.py facts` and takes the commands from the package scripts instead of inventing them.",
+        "`task_runner`: a Makefile or justfile has setup, test, lint and run targets with one-line help, each wrapping a real pnpm command.",
+        "`runtime_version_pinned`: .nvmrc or `engines` pins a Node version, consistent with the packageManager field.",
+        "`build_documented` and `tests_runnable_locally`: the README gains a development section naming the targets; following it from a clean clone runs the api tests.",
+        "`dependencies_locked` already passes: pnpm-lock.yaml is not regenerated or changed."
+      ]
+    }
+  ]
+}

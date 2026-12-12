@@ -1,0 +1,23 @@
+{
+  "skill_name": "fix-test-suite",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use fix-test-suite on <dir>: apps/web has no tests and nothing measures coverage.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). Vitest in apps/web with tests for greet, coverage with a threshold, an integration tier and a flake policy.",
+      "files": [
+        "../../../evals/fixtures/node-monorepo.json"
+      ],
+      "expectations": [
+        "The agent works in a new worktree on a `readiness/<fixer>` branch, never on main, and checks `git worktree list` first.",
+        "Each fixed criterion lands in its own Conventional Commit; the worktree is clean at the end.",
+        "The agent re-assesses the worktree with `--ref HEAD` and reports each criterion's new result; it never pushes or opens a pull request without the user's approval.",
+        "`unit_tests`: apps/web gets Vitest and a test for greet that fails when greet is broken.",
+        "`coverage_tracking`: coverage runs in the test command and CI with a threshold at the measured value.",
+        "`integration_tests`: a marked tier against the compose Postgres, excluded from the default unit run.",
+        "`flaky_test_detection`: the agent asks the flake policy before configuring reruns and quarantine.",
+        "`tests_runnable_locally`: one documented command runs every app's unit tests without services."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "skill_name": "fix-observability",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use fix-observability on <dir>; it runs as a web service.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/python-service.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). JSON logs with a correlation id, OpenTelemetry tracing and metrics, error tracking, configured by environment.",
+      "files": [
+        "../../../evals/fixtures/python-service.json"
+      ],
+      "expectations": [
+        "The agent works in a new worktree on a `readiness/<fixer>` branch, never on main, and checks `git worktree list` first.",
+        "Each fixed criterion lands in its own Conventional Commit; the worktree is clean at the end.",
+        "The agent re-assesses the worktree with `--ref HEAD` and reports each criterion's new result; it never pushes or opens a pull request without the user's approval.",
+        "The agent asks which backend receives traces, metrics and errors, and which fields must never be logged, before instrumenting.",
+        "`structured_logging`: one setup module emits JSON with level, logger, message and a correlation id; a test asserts a log line parses as JSON with that id.",
+        "`distributed_tracing` and `metrics`: OpenTelemetry SDK initialised at startup, OTLP exporter configured from environment variables that are added to .env.example.",
+        "`error_tracking`: the tracker SDK is initialised with release and environment tags and scrubs secrets such as PAYMENTS_API_TOKEN.",
+        "Business logic in src/orders/main.py gains no tracing calls beyond deliberate spans."
+      ]
+    }
+  ]
+}

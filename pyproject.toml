@@ -20,13 +20,13 @@ ignore = ["PLR0913", "PLR2004"]
 "**/tests/**" = ["ANN", "PLR2004"]
 
 [tool.pytest.ini_options]
-testpaths = ["skills"]
-pythonpath = ["skills/assess-readiness/scripts"]
+testpaths = ["skills", "scripts"]
+pythonpath = ["skills/assess-readiness/scripts", "scripts"]
 addopts = "-ra --strict-markers"
 
 [tool.ty.environment]
 python-version = "3.13"
-extra-paths = ["skills/assess-readiness/scripts"]
+extra-paths = ["skills/assess-readiness/scripts", "scripts"]
 
 [dependency-groups]
 dev = [

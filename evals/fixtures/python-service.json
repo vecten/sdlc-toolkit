@@ -1,0 +1,12 @@
+{
+  "description": "python-service",
+  "files": {
+    "README.md": "# orders-service\n\nKeeps customer orders.\n",
+    "pyproject.toml": "[project]\nname = \"orders-service\"\nversion = \"0.1.0\"\nrequires-python = \">=3.12\"\ndependencies = [\"httpx>=0.27\"]\n\n[dependency-groups]\ndev = [\"pytest>=8\"]\n",
+    "uv.lock": "version = 1\nrequires-python = \">=3.12\"\n",
+    "src/orders/__init__.py": "",
+    "src/orders/main.py": "import logging\nimport os\n\nlogger = logging.getLogger(__name__)\n\nDATABASE_URL = os.environ[\"DATABASE_URL\"]\nPAYMENTS_API_TOKEN = os.getenv(\"PAYMENTS_API_TOKEN\")\n\n\ndef total(prices: list[float]) -> float:\n    logger.info(\"totalling %d prices\", len(prices))\n    return sum(prices)\n",
+    "tests/test_main.py": "from orders.main import total\n\n\ndef test_total() -> None:\n    assert total([1.0, 2.0]) == 3.0\n",
+    ".github/workflows/ci.yml": "name: ci\non: [pull_request]\npermissions:\n  contents: read\njobs:\n  test:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0\n      - run: uv run pytest\n"
+  }
+}
