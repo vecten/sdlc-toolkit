@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -275,3 +276,29 @@ def test_excluded_paths_never_match() -> None:
     assert outcomes([metrics], files)[("metrics", ".")] is Outcome.FAIL
     files["pkg/metrics.py"] = "from statsd import StatsClient"
     assert outcomes([metrics], files)[("metrics", ".")] is Outcome.PASS
+
+
+def test_a_forbidden_match_fails_a_criterion_that_otherwise_passes() -> None:
+    agents = replace(
+        criterion("agents_md", file_matches=[FileMatch(globs=("AGENTS.md",))]),
+        forbidden=(FileMatch(globs=("AGENTS.md",), contains="<!-- fill:"),),
+    )
+    assert outcomes([agents], {"AGENTS.md": "# Rules\n"})[("agents_md", ".")] is Outcome.PASS
+    result = outcomes([agents], {"AGENTS.md": "<!-- fill: purpose -->"})
+    assert result[("agents_md", ".")] is Outcome.FAIL
+
+
+def test_a_forbidden_match_names_the_file_as_evidence() -> None:
+    agents = replace(
+        criterion("agents_md", file_matches=[FileMatch(globs=("AGENTS.md",))]),
+        forbidden=(FileMatch(globs=("AGENTS.md",), contains="<!-- fill:"),),
+    )
+    [result] = evaluate(
+        Rubric(version="test", criteria=(agents,)),
+        InMemoryRepoFiles({"AGENTS.md": "<!-- fill: purpose -->"}),
+        apps=(ROOT_APP,),
+        facts=github_facts(),
+        judgements=NO_JUDGEMENTS,
+        now=NOW,
+    )
+    assert any("forbidden" in item and "AGENTS.md" in item for item in result.app_results[0].evidence)

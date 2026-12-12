@@ -61,6 +61,9 @@ def _criterion(raw: TomlTable, index: int) -> Criterion:
         raise RubricError(f"{where}: level must be 1-5, got {level_number!r}")
 
     file_matches = tuple(_file_match(entry, where) for entry in _tables(raw, "files", where))
+    forbidden = tuple(_file_match(entry, where) for entry in _tables(raw, "forbid", where))
+    if any(match.contains is None for match in forbidden):
+        raise RubricError(f"{where}: every [[criteria.forbid]] needs a contains pattern")
     github_name = raw.get("github")
     github_check = None if github_name is None else _enum(GitHubCheck, github_name, where, "github")
     needs_judgement = _flag(raw, "needs_judgement", where)
@@ -77,6 +80,7 @@ def _criterion(raw: TomlTable, index: int) -> Criterion:
         fixers=_fixers(raw, where),
         fix_mode=_enum(FixMode, raw.get("fix_mode"), where, "fix_mode"),
         file_matches=file_matches,
+        forbidden=forbidden,
         github_check=github_check,
         needs_judgement=needs_judgement,
         inherit_from_root=_flag(raw, "inherit_from_root", where),

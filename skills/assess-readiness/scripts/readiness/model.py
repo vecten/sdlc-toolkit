@@ -91,6 +91,8 @@ class Criterion:
     fixers: tuple[FixerName, ...] = ()
     fix_mode: FixMode = FixMode.GUIDANCE
     file_matches: tuple[FileMatch, ...] = ()
+    # Any match fails the criterion, e.g. an unfilled template marker in a file that exists.
+    forbidden: tuple[FileMatch, ...] = ()
     github_check: GitHubCheck | None = None
     needs_judgement: bool = False
     inherit_from_root: bool = False

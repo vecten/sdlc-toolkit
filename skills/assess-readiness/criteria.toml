@@ -8,6 +8,7 @@
 # matched against paths relative to the app, `**` spans directories) whose text matches
 # `contains` if given, or when its `github` fact passes. `contains` is a POSIX extended regex:
 # use only the subset Python reads the same way (no \d, \s, \b, [[:class:]] or (?...)).
+# Any [[criteria.forbid]] match (same fields; `contains` required) fails the criterion.
 # `needs_judgement = true` turns the file match into a hint and leaves the verdict to a
 # reviewer. `fixers` names the fix-* skills that fix a failing criterion (first = primary) and
 # `fix_mode` says how: automated, interactive (needs a person's decisions) or guidance
@@ -18,7 +19,7 @@
 # Bump `version` whenever a criterion is added, removed or its pass condition changes, so
 # reports stay comparable.
 
-version = "2026.12.2"
+version = "2026.12.3"
 
 # ---------------------------------------------------------------- Level 1: Functional
 
@@ -156,6 +157,9 @@ fixers = ["fix-agent-docs"]
 fix_mode = "interactive"
 [[criteria.files]]
 globs = ["AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", ".cursorrules", ".cursor/rules/*", "GEMINI.md"]
+[[criteria.forbid]]
+globs = ["AGENTS.md", "CLAUDE.md"]
+contains = '<!-- fill:'
 
 [[criteria]]
 id = "contributing_guide"
@@ -607,6 +611,9 @@ fix_mode = "interactive"
 [[criteria.files]]
 globs = ["renovate.json", "renovate.json5", ".renovaterc", ".renovaterc.json", ".github/renovate.json", ".github/renovate.json5", ".github/workflows/*.yml", ".github/workflows/*.yaml"]
 contains = 'automerge|auto-merge|gh pr merge --auto'
+[[criteria.forbid]]
+globs = [".github/workflows/*.yml", ".github/workflows/*.yaml"]
+contains = '<pin-to-commit-sha>'
 
 [[criteria]]
 id = "self_improving_feedback"

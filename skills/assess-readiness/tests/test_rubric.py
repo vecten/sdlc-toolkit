@@ -101,7 +101,7 @@ NON_PORTABLE_REGEX = re.compile(r"\\[dDsSwWbB]|\[\[:|\(\?|\\[<>]")
 def test_bundled_patterns_compile_and_use_only_portable_syntax() -> None:
     rubric = load_rubric(BUNDLED_CRITERIA.read_text(encoding="utf-8"))
     for criterion in rubric.criteria:
-        for file_match in criterion.file_matches:
+        for file_match in (*criterion.file_matches, *criterion.forbidden):
             if file_match.contains is None:
                 continue
             re.compile(file_match.contains)
@@ -166,3 +166,15 @@ def test_fixer_skill_tables_state_the_rubric_fix_mode() -> None:
             skill_text = (SKILLS_DIR / fixer / "SKILL.md").read_text(encoding="utf-8")
             row = f"| `{criterion.id}` | {criterion.fix_mode.value} |"
             assert row in skill_text, (fixer, row)
+
+
+def test_loads_forbidden_matches() -> None:
+    text = MINIMAL + '[[criteria.forbid]]\nglobs = ["README*"]\ncontains = "TODO"\n'
+    [forbidden] = load_rubric(text).criteria[0].forbidden
+    assert (forbidden.globs, forbidden.contains) == (("README*",), "TODO")
+
+
+def test_a_forbidden_match_needs_a_pattern() -> None:
+    text = MINIMAL + '[[criteria.forbid]]\nglobs = ["README*"]\n'
+    with pytest.raises(RubricError, match="forbid"):
+        load_rubric(text)

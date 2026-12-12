@@ -95,7 +95,14 @@ def _checked(
     facts: GitHubFacts,
     now: datetime,
 ) -> AppResult:
-    matched = _matched_paths(criterion, app, files, all_paths)
+    forbidden = _matched_paths(criterion, criterion.forbidden, app, files, all_paths)
+    if forbidden:
+        return AppResult(
+            app=app,
+            outcome=Outcome.FAIL,
+            evidence=tuple(f"forbidden content in {path}" for path in forbidden[:MAX_EVIDENCE_PATHS]),
+        )
+    matched = _matched_paths(criterion, criterion.file_matches, app, files, all_paths)
     evidence = tuple(matched[:MAX_EVIDENCE_PATHS])
     github_outcome, github_evidence = (
         _github_outcome(criterion.github_check, facts, now)
@@ -116,14 +123,18 @@ def _checked(
 
 
 def _matched_paths(
-    criterion: Criterion, app: AppPath, files: RepoFiles, all_paths: Sequence[str]
+    criterion: Criterion,
+    file_matches: Sequence[FileMatch],
+    app: AppPath,
+    files: RepoFiles,
+    all_paths: Sequence[str],
 ) -> list[str]:
     roots = [app]
     if criterion.inherit_from_root and app != ROOT_APP:
         roots.append(ROOT_APP)
     matched: list[str] = []
     for root in roots:
-        for file_match in criterion.file_matches:
+        for file_match in file_matches:
             matched.extend(_match_under(root, file_match, files, all_paths))
     return sorted(set(matched))
 
