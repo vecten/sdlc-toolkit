@@ -1,0 +1,193 @@
+import json
+import subprocess
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from readiness.sources import (
+    CommandResult,
+    GhCliGitHubFactsSource,
+    GitRepoFiles,
+    SourceError,
+    SubprocessRunner,
+    github_repository_from_remote,
+)
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, timeout=30)
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "config", "user.email", "test@example.invalid")
+    git(tmp_path, "config", "user.name", "Test")
+    (tmp_path / "pyproject.toml").write_text("[tool.ruff]\nline-length = 100\n")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "app.py").write_text("import logging\n")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-q", "-m", "first")
+    (tmp_path / "uncommitted.md").write_text("not in the ref\n")
+    return tmp_path
+
+
+def test_git_files_lists_the_paths_at_the_ref_only(repo: Path) -> None:
+    files = GitRepoFiles(repo, "HEAD", SubprocessRunner())
+    assert list(files.paths()) == ["pyproject.toml", "src/app.py"]
+
+
+def test_git_grep_returns_the_matching_paths_among_those_given(repo: Path) -> None:
+    files = GitRepoFiles(repo, "HEAD", SubprocessRunner())
+    assert files.grep(r"^\[tool\.ruff", ["pyproject.toml", "src/app.py"], False) == {
+        "pyproject.toml"
+    }
+    assert files.grep("IMPORT LOGGING", ["src/app.py"], True) == {"src/app.py"}
+    assert files.grep("structlog", ["src/app.py"], False) == frozenset()
+
+
+def test_git_grep_of_no_paths_matches_nothing(repo: Path) -> None:
+    assert GitRepoFiles(repo, "HEAD", SubprocessRunner()).grep("x", [], False) == frozenset()
+
+
+def test_git_files_resolves_the_commit(repo: Path) -> None:
+    commit = GitRepoFiles(repo, "HEAD", SubprocessRunner()).commit()
+    assert len(commit) == 40
+
+
+def test_an_unknown_ref_fails_naming_it(repo: Path) -> None:
+    with pytest.raises(SourceError, match="no-such-ref"):
+        GitRepoFiles(repo, "no-such-ref", SubprocessRunner()).paths()
+
+
+class ScriptedRunner:
+    """Answers `gh api <endpoint>` calls from a table; anything else fails like a 404."""
+
+    def __init__(self, answers: Mapping[str, str]) -> None:
+        self._answers = answers
+        self.calls: list[Sequence[str]] = []
+
+    def run(self, args: Sequence[str], cwd: Path | None = None) -> CommandResult:
+        self.calls.append(args)
+        endpoint = next(arg for arg in args[2:] if not arg.startswith("-") and "/" in arg)
+        if endpoint in self._answers:
+            return CommandResult(returncode=0, stdout=self._answers[endpoint], stderr="")
+        return CommandResult(returncode=1, stdout="", stderr="gh: Not Found (HTTP 404)\n")
+
+
+REPOSITORY = "acme/widgets"
+NOW = datetime(2026, 12, 12, tzinfo=UTC)
+
+
+def answers(**overrides: str) -> dict[str, str]:
+    base = {
+        "repos/acme/widgets": json.dumps(
+            {
+                "default_branch": "main",
+                "security_and_analysis": {"secret_scanning": {"status": "enabled"}},
+            }
+        ),
+        "repos/acme/widgets/rules/branches/main": json.dumps(
+            [{"type": "deletion"}, {"type": "pull_request"}]
+        ),
+        "repos/acme/widgets/branches/main": json.dumps({"protected": False}),
+        "repos/acme/widgets/labels?per_page=100": "bug\narea: billing\n",
+        "repos/acme/widgets/releases?per_page=100": json.dumps(
+            [
+                {"draft": False, "published_at": "2026-12-01T10:00:00Z"},
+                {"draft": True, "published_at": None},
+            ]
+        ),
+        "repos/acme/widgets/actions/runs?event=pull_request&status=success&per_page=100": (
+            json.dumps(
+                {
+                    "workflow_runs": [
+                        {
+                            "head_sha": "a",
+                            "run_started_at": "2026-12-11T10:00:00Z",
+                            "updated_at": "2026-12-11T10:05:00Z",
+                        },
+                        {
+                            "head_sha": "a",
+                            "run_started_at": "2026-12-11T10:00:00Z",
+                            "updated_at": "2026-12-11T10:08:00Z",
+                        },
+                        {
+                            "head_sha": "b",
+                            "run_started_at": "2026-12-10T10:00:00Z",
+                            "updated_at": "2026-12-10T10:03:00Z",
+                        },
+                    ]
+                }
+            )
+        ),
+    }
+    base.update(overrides)
+    return base
+
+
+def test_reads_every_fact_from_the_github_api() -> None:
+    facts = GhCliGitHubFactsSource(REPOSITORY, ScriptedRunner(answers())).fetch()
+    assert facts.branch_protected is True
+    assert facts.secret_scanning_enabled is True
+    assert facts.label_names == ("bug", "area: billing")
+    assert facts.release_dates == (datetime(2026, 12, 1, 10, tzinfo=UTC),)
+    assert sorted(facts.pr_feedback_minutes or ()) == [3.0, 8.0]
+    assert facts.notes == ()
+
+
+def test_a_branch_marked_protected_passes_without_a_pull_request_rule() -> None:
+    runner = ScriptedRunner(
+        answers(
+            **{
+                "repos/acme/widgets/rules/branches/main": "[]",
+                "repos/acme/widgets/branches/main": json.dumps({"protected": True}),
+            }
+        )
+    )
+    assert GhCliGitHubFactsSource(REPOSITORY, runner).fetch().branch_protected is True
+
+
+def test_hidden_secret_scanning_settings_are_unknown() -> None:
+    runner = ScriptedRunner(
+        answers(**{"repos/acme/widgets": json.dumps({"default_branch": "main"})})
+    )
+    facts = GhCliGitHubFactsSource(REPOSITORY, runner).fetch()
+    assert facts.secret_scanning_enabled is None
+    assert any("secret scanning" in note for note in facts.notes)
+
+
+def test_a_failed_call_leaves_its_fact_unknown_with_a_note() -> None:
+    table = answers()
+    del table["repos/acme/widgets/labels?per_page=100"]
+    facts = GhCliGitHubFactsSource(REPOSITORY, ScriptedRunner(table)).fetch()
+    assert facts.label_names is None
+    assert any("labels" in note and "404" in note for note in facts.notes)
+    assert facts.branch_protected is True
+
+
+def test_an_unreadable_repository_leaves_every_fact_unknown() -> None:
+    facts = GhCliGitHubFactsSource(REPOSITORY, ScriptedRunner({})).fetch()
+    assert facts.branch_protected is None
+    assert facts.label_names is None
+    assert facts.pr_feedback_minutes is None
+
+
+def test_rejects_a_malformed_repository_name() -> None:
+    with pytest.raises(SourceError, match="owner/name"):
+        GhCliGitHubFactsSource("widgets", ScriptedRunner({}))
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("git@github.com:acme/widgets.git", "acme/widgets"),
+        ("https://github.com/acme/widgets", "acme/widgets"),
+        ("https://github.com/acme/widgets.git", "acme/widgets"),
+        ("ssh://git@github.com/acme/widgets.git", "acme/widgets"),
+        ("https://gitlab.com/acme/widgets.git", None),
+    ],
+)
+def test_reads_the_github_repository_from_a_remote_url(url: str, expected: str | None) -> None:
+    assert github_repository_from_remote(url) == expected

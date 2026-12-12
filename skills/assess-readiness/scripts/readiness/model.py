@@ -1,0 +1,176 @@
+"""Domain types for the agent-readiness assessment."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from enum import IntEnum, StrEnum
+from typing import NewType
+
+CriterionId = NewType("CriterionId", str)
+AppPath = NewType("AppPath", str)
+
+ROOT_APP = AppPath(".")
+
+
+class Level(IntEnum):
+    FUNCTIONAL = 1
+    DOCUMENTED = 2
+    STANDARDIZED = 3
+    OPTIMIZED = 4
+    AUTONOMOUS = 5
+
+
+class Pillar(StrEnum):
+    STYLE_VALIDATION = "style_validation"
+    BUILD_SYSTEM = "build_system"
+    TESTING = "testing"
+    DOCUMENTATION = "documentation"
+    DEV_ENVIRONMENT = "dev_environment"
+    OBSERVABILITY = "observability"
+    SECURITY = "security"
+    TASK_DISCOVERY = "task_discovery"
+    PRODUCT_EXPERIMENTATION = "product_experimentation"
+
+
+class Scope(StrEnum):
+    REPOSITORY = "repository"
+    APPLICATION = "application"
+
+
+class Outcome(StrEnum):
+    PASS = "pass"
+    FAIL = "fail"
+    UNKNOWN = "unknown"
+    NEEDS_REVIEW = "needs_review"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class GitHubCheck(StrEnum):
+    BRANCH_PROTECTION = "branch_protection"
+    SECRET_SCANNING = "secret_scanning"
+    CUSTOM_LABELS = "custom_labels"
+    FAST_CI = "fast_ci"
+    RELEASE_FREQUENCY = "release_frequency"
+
+
+@dataclass(frozen=True, slots=True)
+class FileMatch:
+    """Passes when a tracked path matches one of the globs and, if set, its text matches `contains`.
+
+    `contains` is a POSIX extended regex restricted to the subset Python's `re` reads the same way.
+    """
+
+    globs: tuple[str, ...]
+    contains: str | None = None
+    ignore_case: bool = False
+    exclude: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Criterion:
+    id: CriterionId
+    title: str
+    pillar: Pillar
+    level: Level
+    scope: Scope
+    remediation: str
+    file_matches: tuple[FileMatch, ...] = ()
+    github_check: GitHubCheck | None = None
+    needs_judgement: bool = False
+    inherit_from_root: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Rubric:
+    version: str
+    criteria: tuple[Criterion, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class GitHubFacts:
+    """What the GitHub API told us; None marks an unreadable fact, with the reason in notes."""
+
+    branch_protected: bool | None
+    secret_scanning_enabled: bool | None
+    label_names: tuple[str, ...] | None
+    release_dates: tuple[datetime, ...] | None
+    pr_feedback_minutes: tuple[float, ...] | None
+    notes: tuple[str, ...] = ()
+
+
+UNAVAILABLE_GITHUB_FACTS = GitHubFacts(
+    branch_protected=None,
+    secret_scanning_enabled=None,
+    label_names=None,
+    release_dates=None,
+    pr_feedback_minutes=None,
+    notes=("no GitHub repository given",),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Judgement:
+    """An agent's or person's verdict on one criterion, for every app or for one app."""
+
+    outcome: Outcome
+    rationale: str
+
+
+@dataclass(frozen=True, slots=True)
+class Judgements:
+    for_all_apps: Mapping[CriterionId, Judgement]
+    for_one_app: Mapping[tuple[CriterionId, AppPath], Judgement]
+
+
+NO_JUDGEMENTS = Judgements(for_all_apps={}, for_one_app={})
+
+
+@dataclass(frozen=True, slots=True)
+class AppResult:
+    app: AppPath
+    outcome: Outcome
+    evidence: tuple[str, ...]
+    judged: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class CriterionResult:
+    criterion: Criterion
+    app_results: tuple[AppResult, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class LevelSummary:
+    level: Level
+    passed: float
+    evaluated: int
+    unresolved: int
+
+    @property
+    def ratio(self) -> float:
+        # A level with nothing evaluated cannot be claimed: it shows 0% and blocks the climb.
+        return 0.0 if self.evaluated == 0 else self.passed / self.evaluated
+
+
+@dataclass(frozen=True, slots=True)
+class Assessment:
+    repository: str
+    ref: str
+    commit: str
+    assessed_at: datetime
+    rubric_version: str
+    apps: tuple[AppPath, ...]
+    achieved_level: Level
+    level_summaries: tuple[LevelSummary, ...]
+    results: tuple[CriterionResult, ...]
+    github_notes: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PreviousAssessment:
+    """The parts of an earlier report needed to show what changed."""
+
+    achieved_level: Level
+    commit: str
+    rubric_version: str
+    scores: Mapping[CriterionId, float | None]

@@ -44,6 +44,7 @@ This scans your workspace, discovers repos, resolves PM tool and Slack IDs, and 
 | `manage-timeline` | Scan PM tool projects, detect schedule slippage, and cascade date adjustments across a sequential or multi-developer timeline. |
 | `migrate-cursor` | Migrate workspace configuration, local skills, and rules from Cursor to Claude Code. Two-phase: export in Cursor, import in Claude Code. |
 | `generate-skill` | Scaffold a new sdlc-toolkit skill with config awareness, proper structure, and consistency with existing skills. |
+| `assess-readiness` | Score a repository's readiness for autonomous coding agents on a five-level ladder across nine pillars (modelled on Factory's Agent Readiness), with per-app scoring for monorepos, agent judgements for what files cannot prove, and comparison with an earlier report. Hands gaps to `create-ticket`. |
 
 Also includes:
 
@@ -61,6 +62,7 @@ triage-security  -->  create-ticket  -->  start-task  -->  (implementation)  -->
 create-ticket    --> [analyse-task] -->  start-task  -->  (implementation)  -->  finish-task
                                         create-release  -->  (deployment)  -->  finish-release
 migrate-cursor   -->  bootstrap-config  (verify/update migrated config)
+assess-readiness -->  create-ticket  (one ticket per gap the team wants tracked)
 ```
 
 `[analyse-task]` is optional — devs can skip straight to `start-task` when the task is already well-understood.
@@ -112,6 +114,7 @@ Each section includes a `custom_input` area for free-form, repo-specific instruc
 | `manage-timeline` | `manage timeline`, `update timeline`, `check timeline`, `are we on track` |
 | `migrate-cursor` | `migrate cursor`, `migrate from cursor`, `import cursor config`, `export cursor skills`, `switch to claude code` |
 | `generate-skill` | `create a new skill`, `generate skill for this workflow`, `add a skill to sdlc-toolkit` |
+| `assess-readiness` | `assess readiness`, `how agent-ready is this repo`, `readiness report`, `re-assess and compare` |
 
 ## References
 
