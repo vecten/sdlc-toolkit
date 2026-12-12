@@ -42,7 +42,7 @@ from readiness.generators import (
 from readiness.logsetup import configure_logging
 from readiness.model import Platform
 from readiness.projectfacts import ProjectFactsError, find_env_vars, find_task_commands
-from readiness.rubric import RubricError, load_rubric
+from readiness.rubric import RubricError, load_rubric, rubric_with_extensions
 from readiness.serialization import InputError
 from readiness.sources import (
     GitRepoFiles,
@@ -85,6 +85,13 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     plan = commands.add_parser("plan", help="ordered fixer plan from a report")
     plan.add_argument("--report", type=Path, required=True, help="assess-readiness JSON report")
     plan.add_argument("--criteria", type=Path, default=BUNDLED_CRITERIA)
+    plan.add_argument(
+        "--criteria-extension",
+        type=Path,
+        action="append",
+        default=[],
+        help="the extensions the assessment used, in the same order (repeatable)",
+    )
     plan.add_argument("--markdown-out", type=Path, help="write here instead of stdout")
 
     facts = commands.add_parser("facts", help="stack, env vars, commands and dirs as JSON")
@@ -143,7 +150,10 @@ def main(argv: Sequence[str]) -> ExitCode:
 
 
 def run_plan(arguments: argparse.Namespace) -> ExitCode:
-    rubric = load_rubric(_read(arguments.criteria, "criteria"))
+    rubric = rubric_with_extensions(
+        load_rubric(_read(arguments.criteria, "criteria")),
+        [_read(path, "criteria extension") for path in arguments.criteria_extension],
+    )
     plan = plan_fixes(rubric, parse_report_for_fixes(_read(arguments.report, "report")))
     markdown = render_fix_plan(plan)
     if arguments.markdown_out:

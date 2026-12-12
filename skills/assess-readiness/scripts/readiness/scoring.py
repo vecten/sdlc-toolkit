@@ -30,7 +30,11 @@ def is_unresolved(result: CriterionResult) -> bool:
 def summarize_levels(results: Sequence[CriterionResult]) -> tuple[LevelSummary, ...]:
     summaries: list[LevelSummary] = []
     for level in Level:
-        at_level = [result for result in results if result.criterion.level is level]
+        at_level = [
+            result
+            for result in results
+            if result.criterion.level is level and not result.criterion.informational
+        ]
         scores = [score for result in at_level if (score := criterion_score(result)) is not None]
         summaries.append(
             LevelSummary(

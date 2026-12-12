@@ -1,6 +1,6 @@
 """Renders a fix plan as Markdown for a person or an agent to follow."""
 
-from readiness.fixplan import FixPlan
+from readiness.fixplan import UNASSIGNED_FIXER, FixPlan
 
 MODE_MEANINGS = (
     "automated: the fixer skill makes the change; you review the PR",
@@ -31,9 +31,14 @@ def render_fix_plan(plan: FixPlan) -> str:
     if not plan.tasks:
         lines += ["", "Nothing to fix: every resolved criterion passes."]
     for index, task in enumerate(plan.tasks, start=1):
+        heading = (
+            "no fixer skill: follow each criterion's remediation"
+            if task.fixer == UNASSIGNED_FIXER
+            else f"`{task.fixer}`"
+        )
         lines += [
             "",
-            f"## {index}. `{task.fixer}`",
+            f"## {index}. {heading}",
             "",
             "| Criterion | Level | Mode | Score | Failing apps | Also fixed by |",
             "|---|---|---|---|---|---|",

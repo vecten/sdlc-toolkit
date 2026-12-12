@@ -136,6 +136,7 @@ Each section includes a `custom_input` area for free-form, repo-specific instruc
 - `references/skills-config-example.yaml` — full annotated config example
 - `references/readiness-fix-protocol.md` — how every `fix-*` skill works: worktree, facts, fix by mode, commit, re-assess
 - `references/readiness-ecosystems.md` — default tools per ecosystem for the `fix-*` skills
+- `references/readiness-extension-example.toml` — how a team adds, overrides or disables readiness criteria (e.g. a 3-minute CI budget)
 
 ## License
 

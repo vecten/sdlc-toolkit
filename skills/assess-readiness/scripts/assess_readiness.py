@@ -29,7 +29,12 @@ from readiness.model import (
     HostingFacts,
 )
 from readiness.report import render_markdown
-from readiness.rubric import RubricError, load_rubric
+from readiness.rubric import (
+    REPOSITORY_EXTENSION_PATH,
+    RubricError,
+    load_rubric,
+    rubric_with_extensions,
+)
 from readiness.serialization import (
     InputError,
     assessment_to_json,
@@ -77,7 +82,15 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
         default=[],
         help="app directory for per-app criteria; repeat for a monorepo (default: the root)",
     )
-    parser.add_argument("--criteria", type=Path, default=BUNDLED_CRITERIA, help="rubric TOML")
+    parser.add_argument("--criteria", type=Path, default=BUNDLED_CRITERIA, help="base rubric TOML")
+    parser.add_argument(
+        "--criteria-extension",
+        type=Path,
+        action="append",
+        default=[],
+        help="extension TOML adding, overriding or disabling criteria; repeatable, applied after "
+        "the repository's own .readiness/criteria.toml",
+    )
     parser.add_argument("--judgements", type=Path, help="JSON verdicts for criteria needing review")
     parser.add_argument("--previous", type=Path, help="earlier JSON report to compare against")
     parser.add_argument("--json-out", type=Path, help="write the JSON report here")
@@ -103,12 +116,7 @@ def main(argv: Sequence[str]) -> ExitCode:
 def run(arguments: argparse.Namespace) -> ExitCode:
     repo_dir: Path = arguments.repo.resolve()
     runner = SubprocessRunner()
-    rubric = load_rubric(_read(arguments.criteria, "criteria"))
-    judgements = (
-        parse_judgements(_read(arguments.judgements, "judgements"), rubric)
-        if arguments.judgements
-        else NO_JUDGEMENTS
-    )
+    base_rubric = load_rubric(_read(arguments.criteria, "criteria"))
     previous = (
         parse_previous_assessment(_read(arguments.previous, "previous report"))
         if arguments.previous
@@ -117,6 +125,17 @@ def run(arguments: argparse.Namespace) -> ExitCode:
 
     files = GitRepoFiles(repo_dir, arguments.ref, runner)
     commit = files.commit()
+    extension_texts: list[str] = []
+    if REPOSITORY_EXTENSION_PATH in files.paths():
+        extension_texts.append(files.read_text(REPOSITORY_EXTENSION_PATH))
+    extension_texts += [_read(path, "criteria extension") for path in arguments.criteria_extension]
+    rubric = rubric_with_extensions(base_rubric, extension_texts)
+    logger.info("rubric", extra={"version": rubric.version, "criteria": len(rubric.criteria)})
+    judgements = (
+        parse_judgements(_read(arguments.judgements, "judgements"), rubric)
+        if arguments.judgements
+        else NO_JUDGEMENTS
+    )
     apps = tuple(AppPath(app.strip("/") or ".") for app in arguments.app) or (ROOT_APP,)
     if unknown := missing_apps(files.paths(), apps):
         raise InputError(f"no tracked files under app path(s) {unknown} at {arguments.ref}")

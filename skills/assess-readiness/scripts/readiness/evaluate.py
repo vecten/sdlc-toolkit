@@ -7,6 +7,7 @@ from pathlib import PurePosixPath
 from typing import Protocol
 
 from readiness.model import (
+    HOSTING_CHECK_PARAMETERS,
     ROOT_APP,
     AppPath,
     AppResult,
@@ -21,9 +22,6 @@ from readiness.model import (
     Scope,
 )
 
-FAST_CI_MAX_MEDIAN_MINUTES = 10.0
-RELEASE_WINDOW = timedelta(days=90)
-RELEASES_REQUIRED_IN_WINDOW = 3
 MAX_EVIDENCE_PATHS = 3
 
 # Labels GitHub creates in every new repository; a repository with only these has no taxonomy.
@@ -107,7 +105,7 @@ def _checked(
     matched = _matched_paths(criterion, criterion.file_matches, app, files, all_paths)
     evidence = tuple(matched[:MAX_EVIDENCE_PATHS])
     github_outcome, github_evidence = (
-        _github_outcome(criterion.hosting_check, facts, now)
+        _github_outcome(criterion.hosting_check, facts, now, criterion.hosting_params)
         if criterion.hosting_check is not None
         else (None, "")
     )
@@ -163,42 +161,60 @@ def _relative_to(path: str, root: AppPath) -> str | None:
     return path.removeprefix(prefix) if path.startswith(prefix) else None
 
 
-def _github_outcome(check: HostingCheck, facts: HostingFacts, now: datetime) -> tuple[Outcome, str]:
-    return HOSTING_CHECK_STRATEGIES[check](facts, now)
+def _github_outcome(
+    check: HostingCheck, facts: HostingFacts, now: datetime, params: Mapping[str, float]
+) -> tuple[Outcome, str]:
+    settings = {**HOSTING_CHECK_PARAMETERS[check], **params}
+    return HOSTING_CHECK_STRATEGIES[check](facts, now, settings)
 
 
-def _branch_protection(facts: HostingFacts, _now: datetime) -> tuple[Outcome, str]:
+def _branch_protection(
+    facts: HostingFacts, _now: datetime, _settings: Mapping[str, float]
+) -> tuple[Outcome, str]:
     return _from_flag(facts.branch_protected, "default branch protected")
 
 
-def _secret_scanning(facts: HostingFacts, _now: datetime) -> tuple[Outcome, str]:
-    return _from_flag(facts.secret_scanning_enabled, "GitHub secret scanning")
+def _secret_scanning(
+    facts: HostingFacts, _now: datetime, _settings: Mapping[str, float]
+) -> tuple[Outcome, str]:
+    return _from_flag(facts.secret_scanning_enabled, "platform secret scanning")
 
 
-def _custom_labels(facts: HostingFacts, _now: datetime) -> tuple[Outcome, str]:
+def _custom_labels(
+    facts: HostingFacts, _now: datetime, _settings: Mapping[str, float]
+) -> tuple[Outcome, str]:
     if facts.label_names is None:
         return Outcome.UNKNOWN, "labels: unreadable"
     custom = sorted(set(facts.label_names) - DEFAULT_GITHUB_LABELS)
-    return _from_flag(bool(custom), f"labels beyond GitHub's defaults ({len(custom)})")
+    return _from_flag(bool(custom), f"labels beyond the platform defaults ({len(custom)})")
 
 
-def _fast_ci(facts: HostingFacts, _now: datetime) -> tuple[Outcome, str]:
+def _fast_ci(
+    facts: HostingFacts, _now: datetime, settings: Mapping[str, float]
+) -> tuple[Outcome, str]:
     if not facts.pr_feedback_minutes:
-        return Outcome.UNKNOWN, "no successful pull-request CI runs readable"
+        return Outcome.UNKNOWN, "no successful change-request CI runs readable"
+    limit = settings["max_median_minutes"]
     median = statistics.median(facts.pr_feedback_minutes)
-    outcome = Outcome.PASS if median <= FAST_CI_MAX_MEDIAN_MINUTES else Outcome.FAIL
-    return outcome, f"median PR CI time {median:.1f} min"
+    outcome = Outcome.PASS if median <= limit else Outcome.FAIL
+    return outcome, f"median change-request CI time {median:.1f} min (limit {limit:g})"
 
 
-def _release_frequency(facts: HostingFacts, now: datetime) -> tuple[Outcome, str]:
+def _release_frequency(
+    facts: HostingFacts, now: datetime, settings: Mapping[str, float]
+) -> tuple[Outcome, str]:
     if facts.release_dates is None:
         return Outcome.UNKNOWN, "releases: unreadable"
-    recent = sum(1 for date in facts.release_dates if now - date <= RELEASE_WINDOW)
-    outcome = Outcome.PASS if recent >= RELEASES_REQUIRED_IN_WINDOW else Outcome.FAIL
-    return outcome, f"{recent} releases in the last {RELEASE_WINDOW.days} days"
+    window = timedelta(days=settings["window_days"])
+    minimum = settings["minimum_releases"]
+    recent = sum(1 for date in facts.release_dates if now - date <= window)
+    outcome = Outcome.PASS if recent >= minimum else Outcome.FAIL
+    return outcome, f"{recent} releases in the last {window.days} days (minimum {minimum:g})"
 
 
-type HostingCheckStrategy = Callable[[HostingFacts, datetime], tuple[Outcome, str]]
+type HostingCheckStrategy = Callable[
+    [HostingFacts, datetime, Mapping[str, float]], tuple[Outcome, str]
+]
 
 HOSTING_CHECK_STRATEGIES: Mapping[HostingCheck, HostingCheckStrategy] = {
     HostingCheck.BRANCH_PROTECTION: _branch_protection,

@@ -1,3 +1,5 @@
+from dataclasses import replace as replaced
+
 from fakes import criterion
 from readiness.model import ROOT_APP, AppPath, AppResult, CriterionResult, Level, Outcome
 from readiness.scoring import achieved_level, criterion_score, summarize_levels
@@ -97,3 +99,13 @@ def test_summaries_cover_every_level_in_order() -> None:
     assert [summary.level for summary in summaries] == list(Level)
     assert summaries[0].evaluated == 0
     assert ROOT_APP == "."
+
+
+def test_informational_criteria_do_not_count_toward_a_level() -> None:
+    informational = result(Level.FUNCTIONAL, Outcome.FAIL)
+    informational = CriterionResult(
+        criterion=replaced(informational.criterion, informational=True),
+        app_results=informational.app_results,
+    )
+    summary = summarize_levels([passing(Level.FUNCTIONAL), informational])[0]
+    assert (summary.passed, summary.evaluated) == (1.0, 1)

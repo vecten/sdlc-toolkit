@@ -2,10 +2,13 @@
 
 import re
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from enum import StrEnum
 
 from readiness.model import (
+    BASE_ORIGIN,
+    HOSTING_CHECK_PARAMETERS,
     Criterion,
     CriterionId,
     FileMatch,
@@ -21,6 +24,14 @@ from readiness.model import (
 type TomlTable = Mapping[str, object]
 
 FIXER_NAME = re.compile(r"^fix-[a-z0-9]+(-[a-z0-9]+)*$")
+# A consumer's own skills need not follow the fix-* naming of the bundled fixers.
+# A repository's own extension, read at the assessed ref like every other file.
+REPOSITORY_EXTENSION_PATH = ".readiness/criteria.toml"
+SKILL_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+# Fields an [[override]] may change; matching, scope and identity stay as the criterion defines.
+OVERRIDABLE = frozenset(
+    {"title", "level", "remediation", "fixers", "fix_mode", "hosting_params", "informational"}
+)
 
 
 class RubricError(ValueError):
@@ -53,12 +64,109 @@ def load_rubric(text: str) -> Rubric:
     return Rubric(version=version, criteria=tuple(criteria))
 
 
-def _criterion(raw: TomlTable, index: int) -> Criterion:
-    criterion_id = _text(raw, "id", f"criteria[{index}]")
-    where = f"criterion {criterion_id!r}"
+def extend_rubric(base: Rubric, text: str) -> Rubric:
+    """Applies a consumer's extension: [[criteria]] to add, [[override]] and [[disable]]."""
+    try:
+        document = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise RubricError(f"extension is not valid TOML: {error}") from error
+    version = document.get("version")
+    if not isinstance(version, str) or not version.strip():
+        raise RubricError(f"extension needs a string 'version', got {version!r}")
+    where = f"extension {version!r}"
+    by_id: dict[str, Criterion] = {criterion.id: criterion for criterion in base.criteria}
+
+    for index, raw in enumerate(_tables(document, "criteria", where)):
+        criterion = _criterion(raw, index, origin=version, base_rubric=False)
+        if criterion.id in by_id:
+            raise RubricError(
+                f"{where}: criterion {criterion.id!r} exists; change it with [[override]]"
+            )
+        by_id[criterion.id] = criterion
+
+    for raw in _tables(document, "override", where):
+        criterion_id = _text(raw, "id", f"{where} [[override]]")
+        current = by_id.get(criterion_id)
+        if current is None:
+            raise RubricError(f"{where}: [[override]] names unknown criterion {criterion_id!r}")
+        by_id[criterion_id] = _override(current, raw, version)
+
+    for raw in _tables(document, "disable", where):
+        criterion_id = _text(raw, "id", f"{where} [[disable]]")
+        _text(raw, "reason", f"{where} [[disable]] {criterion_id!r}")
+        if by_id.pop(criterion_id, None) is None:
+            raise RubricError(f"{where}: [[disable]] names unknown criterion {criterion_id!r}")
+
+    return Rubric(version=f"{base.version}+{version}", criteria=tuple(by_id.values()))
+
+
+def rubric_with_extensions(base: Rubric, extension_texts: Sequence[str]) -> Rubric:
+    """The base rubric with each extension applied in turn."""
+    rubric = base
+    for text in extension_texts:
+        rubric = extend_rubric(rubric, text)
+    return rubric
+
+
+def _override(current: Criterion, raw: TomlTable, version: str) -> Criterion:
+    where = f"[[override]] {current.id!r} in {version!r}"
+    unknown = sorted(set(raw) - OVERRIDABLE - {"id"})
+    if unknown:
+        raise RubricError(f"{where}: cannot change {unknown}; allowed: {sorted(OVERRIDABLE)}")
+    changed = current
+    if "title" in raw:
+        changed = replace(changed, title=_text(raw, "title", where))
+    if "remediation" in raw:
+        changed = replace(changed, remediation=_text(raw, "remediation", where))
+    if "level" in raw:
+        changed = replace(changed, level=_level(raw, where))
+    if "fixers" in raw:
+        changed = replace(changed, fixers=_fixers(raw, where, base_rubric=False))
+    if "fix_mode" in raw:
+        changed = replace(changed, fix_mode=_enum(FixMode, raw.get("fix_mode"), where, "fix_mode"))
+    if "informational" in raw:
+        changed = replace(changed, informational=_flag(raw, "informational", where))
+    if "hosting_params" in raw:
+        params = _hosting_params(raw, current.hosting_check, where)
+        changed = replace(changed, hosting_params={**current.hosting_params, **params})
+    return replace(changed, origin=f"{current.origin}, overridden by {version}")
+
+
+def _level(raw: TomlTable, where: str) -> Level:
     level_number = raw.get("level")
     if not isinstance(level_number, int) or level_number not in {level.value for level in Level}:
         raise RubricError(f"{where}: level must be 1-5, got {level_number!r}")
+    return Level(level_number)
+
+
+def _hosting_params(raw: TomlTable, check: HostingCheck | None, where: str) -> dict[str, float]:
+    params = raw.get("hosting_params", {})
+    if not isinstance(params, dict):
+        raise RubricError(f"{where}: hosting_params must be a table, got {params!r}")
+    if params and check is None:
+        raise RubricError(f"{where}: hosting_params needs a hosting check")
+    if check is None:
+        return {}
+    allowed = HOSTING_CHECK_PARAMETERS[check]
+    parsed: dict[str, float] = {}
+    for key, value in params.items():
+        if key not in allowed:
+            raise RubricError(
+                f"{where}: hosting_params {key!r} is not a parameter of {check.value}; "
+                f"allowed: {sorted(allowed)}"
+            )
+        if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+            raise RubricError(f"{where}: hosting_params {key!r} must be a positive number")
+        parsed[key] = float(value)
+    return parsed
+
+
+def _criterion(
+    raw: TomlTable, index: int, *, origin: str = BASE_ORIGIN, base_rubric: bool = True
+) -> Criterion:
+    criterion_id = _text(raw, "id", f"criteria[{index}]")
+    where = f"criterion {criterion_id!r}"
+    level = _level(raw, where)
 
     file_matches = tuple(_file_match(entry, where) for entry in _tables(raw, "files", where))
     forbidden = tuple(_file_match(entry, where) for entry in _tables(raw, "forbid", where))
@@ -76,29 +184,35 @@ def _criterion(raw: TomlTable, index: int) -> Criterion:
         id=CriterionId(criterion_id),
         title=_text(raw, "title", where),
         pillar=_enum(Pillar, raw.get("pillar"), where, "pillar"),
-        level=Level(level_number),
+        level=level,
         scope=_enum(Scope, raw.get("scope"), where, "scope"),
         remediation=_text(raw, "remediation", where),
-        fixers=_fixers(raw, where),
+        fixers=_fixers(raw, where, base_rubric=base_rubric),
         fix_mode=_enum(FixMode, raw.get("fix_mode"), where, "fix_mode"),
         file_matches=file_matches,
         forbidden=forbidden,
         hosting_check=hosting_check,
+        hosting_params=_hosting_params(raw, hosting_check, where),
         needs_judgement=needs_judgement,
         inherit_from_root=_flag(raw, "inherit_from_root", where),
+        informational=_flag(raw, "informational", where),
+        origin=origin,
     )
 
 
-def _fixers(raw: TomlTable, where: str) -> tuple[FixerName, ...]:
-    fixers = raw.get("fixers")
+def _fixers(raw: TomlTable, where: str, *, base_rubric: bool = True) -> tuple[FixerName, ...]:
+    """Bundled criteria name at least one fix-* skill; an extension may name any skill or none."""
+    fixers = raw.get("fixers", None if base_rubric else [])
+    pattern = FIXER_NAME if base_rubric else SKILL_NAME
     if (
         not isinstance(fixers, list)
-        or not fixers
-        or not all(isinstance(name, str) and FIXER_NAME.match(name) for name in fixers)
+        or (base_rubric and not fixers)
+        or not all(isinstance(name, str) and pattern.match(name) for name in fixers)
     ):
         raise RubricError(
-            f"{where}: fixers must be a non-empty list of fixer skill names (fix-...), "
-            f"got {fixers!r}"
+            f"{where}: fixers must be a list of skill names"
+            + (" (non-empty, fix-...)" if base_rubric else "")
+            + f", got {fixers!r}"
         )
     return tuple(FixerName(name) for name in fixers)
 

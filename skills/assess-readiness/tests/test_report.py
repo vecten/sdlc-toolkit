@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from fakes import InMemoryRepoFiles, criterion, hosting_facts
@@ -84,3 +85,26 @@ def test_comparing_across_rubric_versions_warns() -> None:
     )
     text = render_markdown(assessment({"README.md": ""}), previous=previous)
     assert "rubric changed from older to test" in text
+
+
+def test_report_marks_custom_and_informational_criteria() -> None:
+    custom = replace(
+        criterion("ci_budget", file_matches=[FileMatch(globs=("x",))]),
+        origin="acme-1",
+        informational=True,
+    )
+    assessment_with_custom = build_assessment(
+        rubric=Rubric(version="test+acme-1", criteria=(*RUBRIC.criteria, custom)),
+        files=InMemoryRepoFiles({"README.md": ""}),
+        apps=(ROOT_APP,),
+        facts=hosting_facts(),
+        judgements=NO_JUDGEMENTS,
+        assessed_at=datetime(2026, 12, 12, tzinfo=UTC),
+        repository="acme/widgets",
+        ref="origin/main",
+        commit="abc123",
+    )
+    text = render_markdown(assessment_with_custom, previous=None)
+    row = next(line for line in text.splitlines() if line.startswith("| ci_budget"))
+    assert "acme-1" in row
+    assert "informational" in row

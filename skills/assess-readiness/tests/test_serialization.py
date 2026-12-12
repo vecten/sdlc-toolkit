@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -100,3 +101,29 @@ def test_report_json_records_each_app_outcome() -> None:
 def test_rejects_a_previous_report_missing_fields() -> None:
     with pytest.raises(InputError, match="achieved_level"):
         parse_previous_assessment(json.dumps({"criteria": []}))
+
+
+def test_report_json_records_origin_and_informational() -> None:
+    custom = replace(
+        criterion("ci_budget", file_matches=[FileMatch(globs=("x",))]),
+        origin="acme-1",
+        informational=True,
+    )
+    rubric = Rubric(version="test+acme-1", criteria=(*RUBRIC.criteria, custom))
+    report = build_assessment(
+        rubric=rubric,
+        files=InMemoryRepoFiles({}),
+        apps=(ROOT_APP,),
+        facts=hosting_facts(),
+        judgements=NO_JUDGEMENTS,
+        assessed_at=datetime(2026, 12, 12, tzinfo=UTC),
+        repository="acme/widgets",
+        ref="HEAD",
+        commit="abc",
+    )
+    [item] = [
+        entry
+        for entry in json.loads(assessment_to_json(report))["criteria"]
+        if entry["id"] == "ci_budget"
+    ]
+    assert (item["origin"], item["informational"]) == ("acme-1", True)

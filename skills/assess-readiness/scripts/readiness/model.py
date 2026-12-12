@@ -1,7 +1,7 @@
 """Domain types for the agent-readiness assessment."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import IntEnum, StrEnum
 from typing import NewType
@@ -72,6 +72,17 @@ class HostingCheck(StrEnum):
     RELEASE_FREQUENCY = "release_frequency"
 
 
+# Thresholds a hosting check reads, with their defaults; a criterion may set any of them.
+HOSTING_CHECK_PARAMETERS: Mapping[HostingCheck, Mapping[str, float]] = {
+    HostingCheck.BRANCH_PROTECTION: {},
+    HostingCheck.SECRET_SCANNING: {},
+    HostingCheck.CUSTOM_LABELS: {},
+    HostingCheck.FAST_CI: {"max_median_minutes": 10.0},
+    HostingCheck.RELEASE_FREQUENCY: {"window_days": 90.0, "minimum_releases": 3.0},
+}
+BASE_ORIGIN = "base"
+
+
 @dataclass(frozen=True, slots=True)
 class FileMatch:
     """Passes when a tracked path matches one of the globs and, if set, its text matches `contains`.
@@ -99,8 +110,13 @@ class Criterion:
     # Any match fails the criterion, e.g. an unfilled template marker in a file that exists.
     forbidden: tuple[FileMatch, ...] = ()
     hosting_check: HostingCheck | None = None
+    hosting_params: Mapping[str, float] = field(default_factory=dict)
     needs_judgement: bool = False
     inherit_from_root: bool = False
+    # Reported but left out of the level, as Factory treats custom criteria.
+    informational: bool = False
+    # "base" for the bundled rubric, else the extension that added or last changed it.
+    origin: str = BASE_ORIGIN
 
 
 @dataclass(frozen=True, slots=True)

@@ -303,3 +303,17 @@ def test_a_forbidden_match_names_the_file_as_evidence() -> None:
     )
     evidence = result.app_results[0].evidence
     assert any("forbidden" in item and "AGENTS.md" in item for item in evidence)
+
+
+def test_fast_ci_reads_its_threshold_from_the_criterion() -> None:
+    budget = replace(FAST_CI, hosting_params={"max_median_minutes": 3.0})
+    facts = hosting_facts(pr_feedback_minutes=[4.0, 5.0, 6.0])
+    assert outcomes([budget], {}, facts=facts)[("fast_ci", ".")] is Outcome.FAIL
+    assert outcomes([FAST_CI], {}, facts=facts)[("fast_ci", ".")] is Outcome.PASS
+
+
+def test_release_frequency_reads_its_window_and_minimum() -> None:
+    strict = replace(RELEASES, hosting_params={"window_days": 30.0, "minimum_releases": 2.0})
+    dates = [NOW - timedelta(days=days) for days in (1, 40, 60)]
+    facts = hosting_facts(release_dates=dates)
+    assert outcomes([strict], {}, facts=facts)[("release_frequency", ".")] is Outcome.FAIL

@@ -89,9 +89,16 @@ Done when: the final report has no unjudged entries except those you named in St
 
 Summarise for the user, per repo: the level, each level's share against the 80% gate, the gaps at the blocking level with the top three fixes, judgements you made, and facts left unknown. Offer the hand-off: the `create-ticket` skill for each gap the user wants tracked.
 
-## Changing the rubric
+## Extending the rubric
 
-Edit `criteria.toml` (its header documents the fields) and bump its `version`, so comparisons flag rubric changes. Run `make test`: it checks the bundled rubric loads and its patterns stay portable between `git grep -E` and Python `re`.
+The bundled `criteria.toml` is the base. A team adds its own criteria, changes a base criterion's level or thresholds, or disables one, in an extension file with the same fields; `references/readiness-extension-example.toml` (this plugin) shows each, including a 3-minute CI budget.
+
+- The assessed repository's own `.readiness/criteria.toml` applies automatically, read at the assessed ref.
+- `--criteria-extension <file>` adds more (an organisation-wide file), applied after it and in order. Pass the same files to `fix_readiness.py plan`.
+- Custom criteria count toward the level unless marked `informational = true`. The report labels each with its extension, and the rubric version combines them (`<base>+<extension>`), so a comparison warns when the extensions changed.
+- Hosting checks take parameters: `fast_ci` → `max_median_minutes` (default 10); `release_frequency` → `window_days` (90), `minimum_releases` (3).
+
+To change the base itself, edit `criteria.toml` (its header documents the fields), bump its `version` and run `make test`: it checks the rubric loads, every criterion has a fixer skill, and its patterns stay portable between `git grep -E` and Python `re`.
 
 ## Output format
 

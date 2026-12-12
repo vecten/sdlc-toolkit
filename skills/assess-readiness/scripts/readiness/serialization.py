@@ -91,6 +91,8 @@ def assessment_to_json(assessment: Assessment) -> str:
                 "level": int(result.criterion.level),
                 "scope": result.criterion.scope.value,
                 "score": criterion_score(result),
+                "origin": result.criterion.origin,
+                "informational": result.criterion.informational,
                 "remediation": result.criterion.remediation,
                 "apps": [
                     {

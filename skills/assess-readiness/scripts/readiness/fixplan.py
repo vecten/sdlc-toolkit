@@ -15,6 +15,8 @@ from readiness.model import (
 from readiness.serialization import InputError
 
 UNRESOLVED = frozenset({Outcome.UNKNOWN, Outcome.NEEDS_REVIEW})
+# A consumer's criterion may name no fixer skill; its remediation text is then the fix.
+UNASSIGNED_FIXER = FixerName("unassigned")
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,7 +124,7 @@ def plan_fixes(rubric: Rubric, report: ReportForFixes) -> FixPlan:
             continue
         if reported.score is None or reported.score >= 1.0:
             continue
-        primary, *secondary = criterion.fixers
+        primary, *secondary = criterion.fixers or (UNASSIGNED_FIXER,)
         items_by_fixer.setdefault(primary, []).append(
             FixItem(
                 criterion=criterion,

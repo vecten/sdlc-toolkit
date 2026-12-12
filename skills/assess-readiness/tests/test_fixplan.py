@@ -1,11 +1,12 @@
 import json
+import json as json_module
 from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
 from fakes import InMemoryRepoFiles, criterion, hosting_facts
 from readiness.assessment import build_assessment
-from readiness.fixplan import parse_report_for_fixes, plan_fixes
+from readiness.fixplan import UNASSIGNED_FIXER, parse_report_for_fixes, plan_fixes
 from readiness.fixplan_render import render_fix_plan
 from readiness.model import (
     NO_JUDGEMENTS,
@@ -167,3 +168,22 @@ def test_rendered_plan_names_each_fixer_mode_and_criterion() -> None:
     assert "guidance" in text
     assert "structured_logging" in text
     assert text.index("fix-code-quality") < text.index("fix-repo-governance")
+
+
+def test_a_criterion_without_fixers_is_planned_as_unassigned() -> None:
+    rubric = Rubric(
+        version="test",
+        criteria=(*RUBRIC.criteria, replace(fixable("ci_budget", ("fix-ci-pipeline",)), fixers=())),
+    )
+    files = {**FILES}
+    report_text = report(files).replace('"rubric_version": "test"', '"rubric_version": "test"')
+    document = json_module.loads(report_text)
+    document["criteria"].append(
+        {
+            "id": "ci_budget",
+            "score": 0.0,
+            "apps": [{"app": ".", "outcome": "fail", "evidence": [], "judged": False}],
+        }
+    )
+    plan = plan_fixes(rubric, parse_report_for_fixes(json_module.dumps(document)))
+    assert any(task.fixer == UNASSIGNED_FIXER for task in plan.tasks)

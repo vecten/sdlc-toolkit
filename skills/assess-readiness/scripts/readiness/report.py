@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from readiness.model import (
+    BASE_ORIGIN,
     Assessment,
     CriterionResult,
     Level,
@@ -181,8 +182,12 @@ def _criterion_row(result: CriterionResult) -> str:
     evidence = "; ".join(
         f"`{app_result.app}`: {_evidence(app_result.evidence)}" for app_result in result.app_results
     )
+    notes = [] if result.criterion.origin == BASE_ORIGIN else [result.criterion.origin]
+    if result.criterion.informational:
+        notes.append("informational")
+    label = result.criterion.id + (f" ({'; '.join(notes)})" if notes else "")
     return (
-        f"| {result.criterion.id} | {int(result.criterion.level)} | {score_text} "
+        f"| {label} | {int(result.criterion.level)} | {score_text} "
         f"| {_app_marks(result)} | {evidence} |"
     )
 

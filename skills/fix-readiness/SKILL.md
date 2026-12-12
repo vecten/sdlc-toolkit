@@ -26,8 +26,11 @@ This skill works without config but benefits from it. Optional keys:
 ### Step 1 — Plan
 
 ```bash
-uv run <plugin>/skills/assess-readiness/scripts/fix_readiness.py plan --report <report.json>
+uv run <plugin>/skills/assess-readiness/scripts/fix_readiness.py plan --report <report.json> \
+  [--criteria-extension <repo>/.readiness/criteria.toml ...]
 ```
+
+Pass the extensions the assessment used (the repository's `.readiness/criteria.toml` and any `--criteria-extension` files, in order); a different rubric is flagged in the plan's notes. Criteria an extension added without a fixer skill are planned under their remediation.
 
 The plan lists fixers in order, each with its criteria, mode, score and failing apps. Criteria under "Judge first" are unresolved in the report: settle them with `assess-readiness` Step 4 and re-plan.
 
