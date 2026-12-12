@@ -1,5 +1,6 @@
 """Loads and validates a rubric of readiness criteria from TOML."""
 
+import re
 import tomllib
 from collections.abc import Mapping
 from enum import StrEnum
@@ -8,6 +9,8 @@ from readiness.model import (
     Criterion,
     CriterionId,
     FileMatch,
+    FixerName,
+    FixMode,
     GitHubCheck,
     Level,
     Pillar,
@@ -16,6 +19,8 @@ from readiness.model import (
 )
 
 type TomlTable = Mapping[str, object]
+
+FIXER_NAME = re.compile(r"^fix-[a-z0-9]+(-[a-z0-9]+)*$")
 
 
 class RubricError(ValueError):
@@ -69,11 +74,27 @@ def _criterion(raw: TomlTable, index: int) -> Criterion:
         level=Level(level_number),
         scope=_enum(Scope, raw.get("scope"), where, "scope"),
         remediation=_text(raw, "remediation", where),
+        fixers=_fixers(raw, where),
+        fix_mode=_enum(FixMode, raw.get("fix_mode"), where, "fix_mode"),
         file_matches=file_matches,
         github_check=github_check,
         needs_judgement=needs_judgement,
         inherit_from_root=_flag(raw, "inherit_from_root", where),
     )
+
+
+def _fixers(raw: TomlTable, where: str) -> tuple[FixerName, ...]:
+    fixers = raw.get("fixers")
+    if (
+        not isinstance(fixers, list)
+        or not fixers
+        or not all(isinstance(name, str) and FIXER_NAME.match(name) for name in fixers)
+    ):
+        raise RubricError(
+            f"{where}: fixers must be a non-empty list of fixer skill names (fix-...), "
+            f"got {fixers!r}"
+        )
+    return tuple(FixerName(name) for name in fixers)
 
 
 def _file_match(raw: TomlTable, where: str) -> FileMatch:

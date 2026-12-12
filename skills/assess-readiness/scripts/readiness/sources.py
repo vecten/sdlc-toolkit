@@ -12,7 +12,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from readiness.model import GitHubFacts
+from readiness.generators import GeneratedFile
+from readiness.model import GitHubFacts, Platform
 
 COMMAND_TIMEOUT_SECONDS = 60
 GREP_PATHS_PER_CALL = 200
@@ -26,6 +27,16 @@ GITHUB_REMOTE = re.compile(
 logger = logging.getLogger(__name__)
 
 
+def platform_from_remote(url: str) -> Platform | None:
+    """The hosting platform of a remote URL; None for hosts this toolkit has no templates for."""
+    host = re.sub(r"^[a-z+]+://", "", url.strip()).split("@")[-1].split("/")[0].split(":")[0]
+    if host == "github.com" or host.endswith(".github.com"):
+        return Platform.GITHUB
+    if "gitlab" in host:
+        return Platform.GITLAB
+    return None
+
+
 def github_repository_from_remote(url: str) -> str | None:
     """owner/name for a github.com remote URL; None for any other host."""
     match = GITHUB_REMOTE.match(url.strip())
@@ -34,6 +45,10 @@ def github_repository_from_remote(url: str) -> str | None:
 
 class SourceError(RuntimeError):
     """A repository or API could not be read; the message names the command and its error."""
+
+
+class WriteRefusedError(SourceError):
+    """Writing would overwrite a file or leave the working tree; nothing was written."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +101,11 @@ class GitRepoFiles:
             listing = self._git("ls-tree", "-r", "-z", "--name-only", self._ref)
             self._paths = tuple(sorted(path for path in listing.split("\0") if path))
         return self._paths
+
+    def read_text(self, path: str) -> str:
+        result = self._run("show", f"{self._ref}:{path}")
+        self._check(result, "show", path)
+        return result.stdout
 
     def grep(self, pattern: str, paths: Sequence[str], ignore_case: bool) -> frozenset[str]:
         matched: set[str] = set()
@@ -249,3 +269,33 @@ class GhCliGitHubFactsSource:
 
 class _Reader[T](Protocol):
     def __call__(self) -> T: ...
+
+
+class WorkingTreeWriter:
+    """Writes generated files into a working tree, never over an existing file."""
+
+    def __init__(self, root: Path) -> None:
+        self._root = root.resolve()
+
+    def write(self, files: Sequence[GeneratedFile]) -> None:
+        """Writes every file, or none when any would overwrite or escape the tree."""
+        targets = [(self._root / file.path).resolve() for file in files]
+        outside = [
+            file.path
+            for file, target in zip(files, targets, strict=True)
+            if not target.is_relative_to(self._root)
+        ]
+        if outside:
+            raise WriteRefusedError(f"refusing to write outside {self._root}: {outside}")
+        existing = [
+            file.path for file, target in zip(files, targets, strict=True) if target.exists()
+        ]
+        if existing:
+            raise WriteRefusedError(
+                f"refusing to overwrite existing file(s) in {self._root}: {existing}; "
+                "merge the generated content by hand"
+            )
+        for file, target in zip(files, targets, strict=True):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(file.content, encoding="utf-8")
+            logger.info("wrote generated file", extra={"path": file.path})

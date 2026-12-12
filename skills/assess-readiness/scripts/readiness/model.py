@@ -8,6 +8,7 @@ from typing import NewType
 
 CriterionId = NewType("CriterionId", str)
 AppPath = NewType("AppPath", str)
+FixerName = NewType("FixerName", str)
 
 ROOT_APP = AppPath(".")
 
@@ -45,6 +46,19 @@ class Outcome(StrEnum):
     NOT_APPLICABLE = "not_applicable"
 
 
+class FixMode(StrEnum):
+    """How a failing criterion is fixed: by the agent, with a person's decisions, or by a person."""
+
+    AUTOMATED = "automated"
+    INTERACTIVE = "interactive"
+    GUIDANCE = "guidance"
+
+
+class Platform(StrEnum):
+    GITHUB = "github"
+    GITLAB = "gitlab"
+
+
 class GitHubCheck(StrEnum):
     BRANCH_PROTECTION = "branch_protection"
     SECRET_SCANNING = "secret_scanning"
@@ -74,6 +88,8 @@ class Criterion:
     level: Level
     scope: Scope
     remediation: str
+    fixers: tuple[FixerName, ...] = ()
+    fix_mode: FixMode = FixMode.GUIDANCE
     file_matches: tuple[FileMatch, ...] = ()
     github_check: GitHubCheck | None = None
     needs_judgement: bool = False

@@ -3,15 +3,19 @@ SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 
 READINESS_SCRIPT := skills/assess-readiness/scripts/assess_readiness.py
+FIX_SCRIPT := skills/assess-readiness/scripts/fix_readiness.py
 REPO ?= .
 REF ?= origin/main
 APPS ?=
 OUT ?= readiness-report
+REPORT ?= readiness-report.json
+GEN ?=
+ARGS ?=
 
-.PHONY: help sync lint format types test secrets preflight readiness
+.PHONY: help sync lint format types test secrets preflight readiness fix-plan facts scaffold
 
 help: ## List the targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
 
 sync: ## Install the pinned dev tools (pytest, ruff, ty) from uv.lock
 	uv sync --locked
@@ -40,3 +44,13 @@ readiness: ## Assess a repo: make readiness REPO=../app REF=origin/main APPS="pk
 	uv run $(READINESS_SCRIPT) --repo "$(REPO)" --ref "$(REF)" $(foreach app,$(APPS),--app "$(app)") \
 		--json-out "$(OUT).json" --markdown-out "$(OUT).md"
 	@echo "wrote $(OUT).md and $(OUT).json"
+
+fix-plan: ## Ordered fixer plan from a report: make fix-plan REPORT=/tmp/report.json
+	uv run $(FIX_SCRIPT) plan --report "$(REPORT)"
+
+facts: ## Stack, env vars and commands of a repo as JSON: make facts REPO=../app REF=HEAD
+	uv run $(FIX_SCRIPT) facts --repo "$(REPO)" --ref "$(REF)"
+
+scaffold: ## Dry-run a generator: make scaffold GEN=labels REPO=../app ARGS="--write"
+	@test -n "$(GEN)" || { echo "GEN is required, e.g. GEN=labels" >&2; exit 2; }
+	uv run $(FIX_SCRIPT) scaffold "$(GEN)" --repo "$(REPO)" $(ARGS)

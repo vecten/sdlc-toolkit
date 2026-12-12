@@ -5,13 +5,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from readiness.generators import GeneratedFile
+from readiness.model import Platform
 from readiness.sources import (
     CommandResult,
     GhCliGitHubFactsSource,
     GitRepoFiles,
     SourceError,
     SubprocessRunner,
+    WorkingTreeWriter,
     github_repository_from_remote,
+    platform_from_remote,
 )
 
 
@@ -191,3 +195,45 @@ def test_rejects_a_malformed_repository_name() -> None:
 )
 def test_reads_the_github_repository_from_a_remote_url(url: str, expected: str | None) -> None:
     assert github_repository_from_remote(url) == expected
+
+
+def test_git_files_read_text_at_the_ref(repo: Path) -> None:
+    files = GitRepoFiles(repo, "HEAD", SubprocessRunner())
+    assert files.read_text("src/app.py") == "import logging\n"
+
+
+def test_reading_a_path_missing_at_the_ref_fails_naming_it(repo: Path) -> None:
+    with pytest.raises(SourceError, match=r"uncommitted\.md"):
+        GitRepoFiles(repo, "HEAD", SubprocessRunner()).read_text("uncommitted.md")
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("git@github.com:acme/widgets.git", Platform.GITHUB),
+        ("https://gitlab.com/acme/widgets.git", Platform.GITLAB),
+        ("git@gitlab.acme.internal:team/app.git", Platform.GITLAB),
+        ("https://bitbucket.org/acme/widgets.git", None),
+    ],
+)
+def test_reads_the_platform_from_a_remote_url(url: str, expected: Platform | None) -> None:
+    assert platform_from_remote(url) is expected
+
+
+def test_writer_creates_files_and_directories(tmp_path: Path) -> None:
+    WorkingTreeWriter(tmp_path).write([GeneratedFile(".github/a.yml", "a: 1\n")])
+    assert (tmp_path / ".github" / "a.yml").read_text() == "a: 1\n"
+
+
+def test_writer_refuses_to_overwrite_and_writes_nothing(tmp_path: Path) -> None:
+    (tmp_path / "AGENTS.md").write_text("mine\n")
+    files = [GeneratedFile("new.md", "x"), GeneratedFile("AGENTS.md", "theirs")]
+    with pytest.raises(SourceError, match=r"AGENTS\.md"):
+        WorkingTreeWriter(tmp_path).write(files)
+    assert (tmp_path / "AGENTS.md").read_text() == "mine\n"
+    assert not (tmp_path / "new.md").exists()
+
+
+def test_writer_refuses_paths_outside_the_tree(tmp_path: Path) -> None:
+    with pytest.raises(SourceError, match="outside"):
+        WorkingTreeWriter(tmp_path / "repo").write([GeneratedFile("../escape.md", "x")])

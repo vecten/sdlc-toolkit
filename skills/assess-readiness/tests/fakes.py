@@ -27,6 +27,9 @@ class InMemoryRepoFiles:
         compiled = re.compile(pattern, re.MULTILINE | (re.IGNORECASE if ignore_case else 0))
         return frozenset(path for path in paths if compiled.search(self._files[path]))
 
+    def read_text(self, path: str) -> str:
+        return self._files[path]
+
 
 def github_facts(
     *,

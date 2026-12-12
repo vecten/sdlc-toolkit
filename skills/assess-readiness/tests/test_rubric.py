@@ -3,7 +3,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
-from readiness.model import GitHubCheck, Level, Pillar, Scope
+from readiness.model import FixMode, GitHubCheck, Level, Pillar, Scope
 from readiness.rubric import RubricError, load_rubric
 
 BUNDLED_CRITERIA = Path(__file__).resolve().parents[1] / "criteria.toml"
@@ -18,6 +18,8 @@ pillar = "documentation"
 level = 1
 scope = "repository"
 remediation = "Add a README."
+fixers = ["fix-agent-docs"]
+fix_mode = "interactive"
 [[criteria.files]]
 globs = ["README*"]
 """
@@ -43,6 +45,9 @@ def test_loads_a_minimal_rubric() -> None:
         (('scope = "repository"', 'scope = "everywhere"'), "scope"),
         (('globs = ["README*"]', "globs = []"), "globs"),
         (('remediation = "Add a README."\n', ""), "remediation"),
+        (('fixers = ["fix-agent-docs"]\n', ""), "fixers"),
+        (('fixers = ["fix-agent-docs"]', 'fixers = ["Docs"]'), "fixers"),
+        (('fix_mode = "interactive"', 'fix_mode = "magic"'), "fix_mode"),
     ],
 )
 def test_rejects_invalid_fields_naming_the_criterion(change: tuple[str, str], message: str) -> None:
@@ -115,3 +120,49 @@ def test_rejects_an_empty_exclude_glob() -> None:
     text = MINIMAL.replace('globs = ["README*"]', 'globs = ["README*"]\nexclude = [""]')
     with pytest.raises(RubricError, match="exclude"):
         load_rubric(text)
+
+
+SKILLS_DIR = BUNDLED_CRITERIA.parents[1]
+ROUTER_SKILL = "fix-readiness"
+
+
+def test_minimal_rubric_reads_fixers_and_mode() -> None:
+    [readme] = load_rubric(MINIMAL).criteria
+    assert readme.fixers == ("fix-agent-docs",)
+    assert readme.fix_mode is FixMode.INTERACTIVE
+
+
+def test_every_bundled_criterion_names_fixers_that_exist_as_skills() -> None:
+    rubric = load_rubric(BUNDLED_CRITERIA.read_text(encoding="utf-8"))
+    for criterion in rubric.criteria:
+        assert criterion.fixers, criterion.id
+        for fixer in criterion.fixers:
+            assert (SKILLS_DIR / fixer / "SKILL.md").is_file(), (criterion.id, fixer)
+
+
+def test_every_fixer_skill_fixes_at_least_one_criterion() -> None:
+    rubric = load_rubric(BUNDLED_CRITERIA.read_text(encoding="utf-8"))
+    referenced = {fixer for criterion in rubric.criteria for fixer in criterion.fixers}
+    fixer_skills = {
+        path.parent.name
+        for path in SKILLS_DIR.glob("fix-*/SKILL.md")
+        if path.parent.name != ROUTER_SKILL
+    }
+    assert fixer_skills == referenced
+
+
+def test_every_fixer_skill_lists_each_criterion_it_fixes() -> None:
+    rubric = load_rubric(BUNDLED_CRITERIA.read_text(encoding="utf-8"))
+    for criterion in rubric.criteria:
+        for fixer in criterion.fixers:
+            skill_text = (SKILLS_DIR / fixer / "SKILL.md").read_text(encoding="utf-8")
+            assert f"`{criterion.id}`" in skill_text, (fixer, criterion.id)
+
+
+def test_fixer_skill_tables_state_the_rubric_fix_mode() -> None:
+    rubric = load_rubric(BUNDLED_CRITERIA.read_text(encoding="utf-8"))
+    for criterion in rubric.criteria:
+        for fixer in criterion.fixers:
+            skill_text = (SKILLS_DIR / fixer / "SKILL.md").read_text(encoding="utf-8")
+            row = f"| `{criterion.id}` | {criterion.fix_mode.value} |"
+            assert row in skill_text, (fixer, row)
