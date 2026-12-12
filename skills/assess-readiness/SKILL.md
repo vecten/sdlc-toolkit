@@ -62,6 +62,8 @@ Done when: the script exits `0` and `report.json` exists.
 
 Open `report.md` → "Needs a judgement". For every `needs_review` and `unknown` entry, inspect the code and decide `pass`, `fail` or `not_applicable`. The hint (matched / no matching file) is a lead, never the verdict.
 
+Read every file you cite, at the assessed ref (`git show <ref>:<path>`), before the judgement rests on it: a title, a file name or a branch name is a lead, not evidence. For a `fail`, cite the search that came back empty (what you searched and where).
+
 Also judge deterministic results the matcher got wrong, both directions: an equivalent tool the patterns do not know (a `pass` naming the file), a match that only appears in tests or docs (a `fail`), or a criterion that cannot apply (`not_applicable`, e.g. product analytics for a library, tracing for a template repo). Use `not_applicable` only when no version of the repo would need it.
 
 Write `<tmp>/judgements.json`:
