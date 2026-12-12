@@ -301,4 +301,5 @@ def test_a_forbidden_match_names_the_file_as_evidence() -> None:
         judgements=NO_JUDGEMENTS,
         now=NOW,
     )
-    assert any("forbidden" in item and "AGENTS.md" in item for item in result.app_results[0].evidence)
+    evidence = result.app_results[0].evidence
+    assert any("forbidden" in item and "AGENTS.md" in item for item in evidence)

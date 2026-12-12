@@ -6,13 +6,15 @@ READINESS_SCRIPT := skills/assess-readiness/scripts/assess_readiness.py
 FIX_SCRIPT := skills/assess-readiness/scripts/fix_readiness.py
 REPO ?= .
 REF ?= origin/main
+ACTIONLINT_PY_VERSION := 1.7.12.25
+ZIZMOR_VERSION := 1.33.1
 APPS ?=
 OUT ?= readiness-report
 REPORT ?= readiness-report.json
 GEN ?=
 ARGS ?=
 
-.PHONY: help sync lint format types test secrets preflight readiness fix-plan facts scaffold
+.PHONY: help sync lint format types test secrets workflows preflight readiness fix-plan facts scaffold
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
@@ -38,7 +40,11 @@ secrets: ## Scan the git history for secrets with gitleaks (must be installed)
 	@command -v gitleaks >/dev/null || { echo "gitleaks is not installed: brew install gitleaks" >&2; exit 1; }
 	gitleaks git --redact --no-banner .
 
-preflight: lint types test secrets ## Everything to pass before a push
+workflows: ## Lint the CI workflows (actionlint, zizmor)
+	uvx --from "actionlint-py==$(ACTIONLINT_PY_VERSION)" actionlint
+	uvx "zizmor==$(ZIZMOR_VERSION)" --offline .github/workflows
+
+preflight: lint types test workflows secrets ## Everything CI checks, before a push
 
 readiness: ## Assess a repo: make readiness REPO=../app REF=origin/main APPS="pkg/a pkg/b" OUT=/tmp/report
 	uv run $(READINESS_SCRIPT) --repo "$(REPO)" --ref "$(REF)" $(foreach app,$(APPS),--app "$(app)") \

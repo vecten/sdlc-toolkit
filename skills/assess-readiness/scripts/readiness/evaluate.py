@@ -100,7 +100,9 @@ def _checked(
         return AppResult(
             app=app,
             outcome=Outcome.FAIL,
-            evidence=tuple(f"forbidden content in {path}" for path in forbidden[:MAX_EVIDENCE_PATHS]),
+            evidence=tuple(
+                f"forbidden content in {path}" for path in forbidden[:MAX_EVIDENCE_PATHS]
+            ),
         )
     matched = _matched_paths(criterion, criterion.file_matches, app, files, all_paths)
     evidence = tuple(matched[:MAX_EVIDENCE_PATHS])
