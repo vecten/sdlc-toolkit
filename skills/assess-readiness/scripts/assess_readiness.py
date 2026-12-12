@@ -11,10 +11,8 @@ Exit codes: 0 assessed, 2 invalid input (arguments, rubric, judgements, previous
 """
 
 import argparse
-import json
 import logging
 import sys
-import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import IntEnum
@@ -22,6 +20,7 @@ from pathlib import Path
 
 from readiness.assessment import build_assessment
 from readiness.evaluate import missing_apps
+from readiness.logsetup import configure_logging
 from readiness.model import (
     NO_JUDGEMENTS,
     ROOT_APP,
@@ -48,7 +47,6 @@ from readiness.sources import (
 )
 
 BUNDLED_CRITERIA = Path(__file__).resolve().parent.parent / "criteria.toml"
-STANDARD_LOG_RECORD_FIELDS = frozenset(vars(logging.makeLogRecord({}))) | {"message", "asctime"}
 
 logger = logging.getLogger("assess_readiness")
 
@@ -57,27 +55,6 @@ class ExitCode(IntEnum):
     OK = 0
     INVALID_INPUT = 2
     SOURCE_UNREADABLE = 3
-
-
-class JsonLogFormatter(logging.Formatter):
-    def __init__(self, run_id: str) -> None:
-        super().__init__()
-        self._run_id = run_id
-
-    def format(self, record: logging.LogRecord) -> str:
-        entry = {
-            "at": datetime.fromtimestamp(record.created, UTC).isoformat(),
-            "level": record.levelname.lower(),
-            "logger": record.name,
-            "message": record.getMessage(),
-            "run_id": self._run_id,
-        }
-        entry |= {
-            key: value
-            for key, value in vars(record).items()
-            if key not in STANDARD_LOG_RECORD_FIELDS
-        }
-        return json.dumps(entry, default=str)
 
 
 def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
@@ -108,10 +85,7 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
 
 def main(argv: Sequence[str]) -> ExitCode:
     arguments = parse_arguments(argv)
-    run_id = uuid.uuid4().hex[:12]
-    handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(JsonLogFormatter(run_id))
-    logging.basicConfig(level=arguments.log_level, handlers=[handler])
+    configure_logging(arguments.log_level)
 
     try:
         return run(arguments)
