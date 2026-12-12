@@ -8,6 +8,7 @@ REPO ?= .
 REF ?= origin/main
 ACTIONLINT_PY_VERSION := 1.7.12.25
 ZIZMOR_VERSION := 1.33.1
+PRE_COMMIT_VERSION := 4.7.0
 APPS ?=
 OUT ?= readiness-report
 REPORT ?= readiness-report.json
@@ -15,13 +16,16 @@ GEN ?=
 FIXTURE ?=
 ARGS ?=
 
-.PHONY: help sync lint format types test secrets workflows preflight eval-fixture readiness fix-plan facts scaffold
+.PHONY: help sync hooks lint format types test secrets workflows preflight eval-fixture readiness fix-plan facts scaffold
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-11s %s\n", $$1, $$2}'
 
 sync: ## Install the pinned dev tools (pytest, ruff, ty) from uv.lock
 	uv sync --locked
+
+hooks: ## Install the pre-commit hooks (ruff, gitleaks) into this clone
+	uvx "pre-commit==$(PRE_COMMIT_VERSION)" install
 
 lint: ## Ruff lint and format check
 	uv run --locked ruff check .

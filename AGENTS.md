@@ -50,7 +50,7 @@ their structure, that every readiness criterion is exercised by an eval, and tha
 starts where its evals say.
 
 Python helpers (Python 3.13, uv): `make test`, `make lint`, `make types`; `make preflight` runs all
-of them plus a gitleaks scan. Tests are offline: git runs against temporary repos, `gh` against a
+of them plus workflow lint and a gitleaks scan. `make hooks` installs the pre-commit hooks. Tests are offline: git runs against temporary repos, `gh` against a
 scripted runner.
 
 ### Plugin smoke test
