@@ -102,7 +102,12 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
         "--tool", choices=[tool.value for tool in UpdateTool], default=UpdateTool.DEPENDABOT.value
     )
     scaffold.add_argument("--automerge", action="store_true", help="auto-merge patch updates")
-    scaffold.add_argument("--default-owner", help="codeowners: owner of everything (@org/team)")
+    scaffold.add_argument(
+        "--default-owner",
+        action="append",
+        default=[],
+        help="codeowners: owner of everything (@user or @org/team), repeatable",
+    )
     scaffold.add_argument(
         "--owner", action="append", default=[], help="codeowners: PATH=@owner, repeatable"
     )
@@ -216,7 +221,7 @@ def _codeowners(request: ScaffoldRequest) -> tuple[GeneratedFile, ...]:
     if not request.arguments.default_owner:
         raise InputError("codeowners needs --default-owner (e.g. @org/team)")
     return codeowners(
-        request.platform(), request.arguments.default_owner, _owners(request.arguments.owner)
+        request.platform(), tuple(request.arguments.default_owner), _owners(request.arguments.owner)
     )
 
 

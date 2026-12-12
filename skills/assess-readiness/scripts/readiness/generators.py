@@ -292,14 +292,16 @@ def devcontainer(stack: Sequence[StackComponent]) -> tuple[GeneratedFile, ...]:
 
 
 def codeowners(
-    platform: Platform, default_owner: str, owners_by_path: Mapping[str, str]
+    platform: Platform, default_owners: Sequence[str], owners_by_path: Mapping[str, str]
 ) -> tuple[GeneratedFile, ...]:
-    for owner in (default_owner, *owners_by_path.values()):
+    if not default_owners:
+        raise GeneratorError("codeowners needs at least one default owner")
+    for owner in (*default_owners, *owners_by_path.values()):
         if not OWNER.match(owner):
             raise GeneratorError(f"owner must be @user, @org/team or an email, got {owner!r}")
     lines = [
         "# Code owners: reviews route to these owners. The last matching pattern wins.",
-        f"* {default_owner}",
+        f"* {' '.join(default_owners)}",
         *(f"/{path.strip('/')}/ {owner}" for path, owner in sorted(owners_by_path.items())),
     ]
     path = ".github/CODEOWNERS" if platform is Platform.GITHUB else ".gitlab/CODEOWNERS"

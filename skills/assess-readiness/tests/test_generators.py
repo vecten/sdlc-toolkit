@@ -155,7 +155,7 @@ def test_devcontainer_needs_a_detected_ecosystem() -> None:
 
 
 def test_codeowners_assigns_the_default_and_each_given_path() -> None:
-    [file] = codeowners(Platform.GITHUB, "@acme/core", {"web": "@acme/frontend"})
+    [file] = codeowners(Platform.GITHUB, ("@acme/core",), {"web": "@acme/frontend"})
     assert file.path == ".github/CODEOWNERS"
     assert "* @acme/core\n" in file.content
     assert "/web/ @acme/frontend\n" in file.content
@@ -163,7 +163,7 @@ def test_codeowners_assigns_the_default_and_each_given_path() -> None:
 
 def test_codeowners_rejects_an_owner_without_an_at_sign() -> None:
     with pytest.raises(GeneratorError, match="owner"):
-        codeowners(Platform.GITHUB, "acme", {})
+        codeowners(Platform.GITHUB, ("acme",), {})
 
 
 def test_agents_md_lists_commands_layout_and_marks_what_a_person_fills() -> None:
@@ -196,3 +196,13 @@ def test_workspace_members_are_covered_by_their_root() -> None:
         "postCreateCommand"
     ]
     assert command == "pipx install uv && uv sync"
+
+
+def test_codeowners_accepts_several_default_owners() -> None:
+    [file] = codeowners(Platform.GITHUB, ("@m-puchala", "@haxoza"), {})
+    assert "* @m-puchala @haxoza\n" in file.content
+
+
+def test_codeowners_needs_a_default_owner() -> None:
+    with pytest.raises(GeneratorError, match="owner"):
+        codeowners(Platform.GITHUB, (), {})
