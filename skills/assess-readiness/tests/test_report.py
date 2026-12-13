@@ -9,6 +9,7 @@ from readiness.model import (
     Assessment,
     CriterionId,
     FileMatch,
+    HostingCheck,
     Level,
     PreviousAssessment,
     Rubric,
@@ -108,3 +109,28 @@ def test_report_marks_custom_and_informational_criteria() -> None:
     row = next(line for line in text.splitlines() if line.startswith("| ci_budget"))
     assert "acme-1" in row
     assert "informational" in row
+
+
+def test_a_criterion_that_became_unreadable_is_not_reported_as_regressed() -> None:
+    hosted = criterion("branch_protection", hosting_check=HostingCheck.BRANCH_PROTECTION)
+    unreadable = build_assessment(
+        rubric=Rubric(version="test", criteria=(hosted,)),
+        files=InMemoryRepoFiles({}),
+        apps=(ROOT_APP,),
+        facts=hosting_facts(),
+        judgements=NO_JUDGEMENTS,
+        assessed_at=datetime(2026, 12, 12, tzinfo=UTC),
+        repository="acme/widgets",
+        ref="HEAD",
+        commit="new",
+    )
+    previous = PreviousAssessment(
+        achieved_level=Level.FUNCTIONAL,
+        commit="old",
+        rubric_version="test",
+        scores={CriterionId("branch_protection"): 1.0},
+    )
+    text = render_markdown(unreadable, previous=previous)
+    regressed = text.split("### Regressed")[1].split("###")[0].split("Still not")[0]
+    assert "branch_protection" not in regressed
+    assert "branch_protection" in text.split("### No longer readable")[1]

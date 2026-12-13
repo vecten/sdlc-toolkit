@@ -11,7 +11,7 @@ from readiness.model import (
     Pillar,
     PreviousAssessment,
 )
-from readiness.scoring import PASS_THRESHOLD, criterion_score
+from readiness.scoring import PASS_THRESHOLD, criterion_score, is_unresolved
 from readiness.serialization import APPROXIMATION_NOTICE
 
 OUTCOME_MARKS = {
@@ -115,12 +115,17 @@ def _unresolved(assessment: Assessment) -> str:
 def _changes(assessment: Assessment, previous: PreviousAssessment) -> str:
     improved: list[str] = []
     regressed: list[str] = []
+    unreadable: list[str] = []
     for result in assessment.results:
         now = criterion_score(result)
         before = previous.scores.get(result.criterion.id)
         if now is None or before is None:
             continue
-        if now > before + SCORE_EPSILON:
+        if now < before - SCORE_EPSILON and is_unresolved(result):
+            unreadable.append(
+                f"- {result.criterion.id}: {before:.0%} → unknown or awaiting judgement"
+            )
+        elif now > before + SCORE_EPSILON:
             improved.append(f"- {result.criterion.id}: {before:.0%} → {now:.0%}")
         elif now < before - SCORE_EPSILON:
             regressed.append(f"- {result.criterion.id}: {before:.0%} → {now:.0%}")
@@ -154,6 +159,7 @@ def _changes(assessment: Assessment, previous: PreviousAssessment) -> str:
             "### Regressed",
             *(regressed or ["- none"]),
             "",
+            *(["### No longer readable", *unreadable, ""] if unreadable else []),
             f"Still not fully passing: {still_failing}",
         ]
     )
