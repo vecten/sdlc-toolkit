@@ -54,6 +54,9 @@ def test_dependabot_automerge_adds_a_workflow_for_patch_updates() -> None:
     assert "version-update:semver-patch" in workflow
     assert "gh pr merge --auto" in workflow
     assert "<pin-to-commit-sha>" in workflow
+    # Dependabot's pull_request runs get a read-only token; this workflow runs no PR code.
+    assert "on: pull_request_target" in workflow
+    assert "actions/checkout" not in workflow
 
 
 def test_renovate_config_automerges_patches_only_when_asked() -> None:
@@ -173,7 +176,15 @@ def test_codeowners_assigns_the_default_and_each_given_path() -> None:
     [file] = codeowners(Platform.GITHUB, ("@acme/core",), {"web": "@acme/frontend"})
     assert file.path == ".github/CODEOWNERS"
     assert "* @acme/core\n" in file.content
-    assert "/web/ @acme/frontend\n" in file.content
+    assert "/web @acme/frontend\n" in file.content
+
+
+def test_codeowners_keeps_files_as_files_and_directories_as_directories() -> None:
+    [file] = codeowners(
+        Platform.GITHUB, ("@acme/core",), {"pyproject.toml": "@acme/build", "web/": "@acme/fe"}
+    )
+    assert "/pyproject.toml @acme/build\n" in file.content
+    assert "/web/ @acme/fe\n" in file.content
 
 
 def test_codeowners_rejects_an_owner_without_an_at_sign() -> None:
@@ -282,3 +293,61 @@ def test_area_labels_skip_components_nested_in_another() -> None:
     assert '"area: terraform/aws"' in text
     assert "modules/host" not in text
     assert '"area: packages/api"' in text
+
+
+def test_devcontainer_quotes_directories_in_the_setup_command() -> None:
+    stack = (StackComponent(Ecosystem.PYTHON, "services/order api", "x/pyproject.toml", "uv"),)
+    command = json.loads(only(devcontainer(stack), ".devcontainer/devcontainer.json"))[
+        "postCreateCommand"
+    ]
+    assert "(cd 'services/order api' && uv sync)" in command
+
+
+@pytest.mark.parametrize(
+    ("component", "setup"),
+    [
+        (
+            StackComponent(Ecosystem.PYTHON, ".", "requirements.txt", "pip"),
+            "python -m pip install -r requirements.txt",
+        ),
+        (
+            StackComponent(Ecosystem.PYTHON, "svc", "svc/requirements-dev.txt", "pip"),
+            "(cd svc && python -m pip install -r requirements-dev.txt)",
+        ),
+        (
+            StackComponent(Ecosystem.PYTHON, ".", "pyproject.toml", "pip"),
+            "python -m pip install -e .",
+        ),
+        (
+            StackComponent(Ecosystem.PYTHON, ".", "setup.py", "pip"),
+            "python -m pip install -e .",
+        ),
+    ],
+)
+def test_devcontainer_installs_pip_projects_from_their_manifest(
+    component: StackComponent, setup: str
+) -> None:
+    command = json.loads(only(devcontainer((component,)), ".devcontainer/devcontainer.json"))[
+        "postCreateCommand"
+    ]
+    assert command == setup
+
+
+COMPOSE = (StackComponent(Ecosystem.DOCKER, ".", "docker-compose.yml", "compose"),)
+
+
+def test_a_compose_only_repository_gets_docker_in_the_dev_container() -> None:
+    features = json.loads(only(devcontainer(COMPOSE), ".devcontainer/devcontainer.json"))[
+        "features"
+    ]
+    assert "ghcr.io/devcontainers/features/docker-in-docker:2" in features
+
+
+def test_dependabot_updates_compose_images_with_its_compose_ecosystem() -> None:
+    text = only(
+        dependency_updates(
+            COMPOSE, UpdateTool.DEPENDABOT, automerge=False, platform=Platform.GITHUB
+        ),
+        ".github/dependabot.yml",
+    )
+    assert 'package-ecosystem: "docker-compose"' in text

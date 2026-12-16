@@ -5,9 +5,11 @@ Every generator is pure: facts in, files out. Writing them is the caller's job.
 
 import json
 import re
+import shlex
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import PurePosixPath
 
 from readiness.model import Platform
 from readiness.projectfacts import EnvVarUse, TaskCommand
@@ -56,6 +58,7 @@ DEPENDABOT_ECOSYSTEMS: Mapping[tuple[Ecosystem, str | None], str] = {
     (Ecosystem.PHP, "composer"): "composer",
     (Ecosystem.TERRAFORM, None): "terraform",
     (Ecosystem.DOCKER, None): "docker",
+    (Ecosystem.DOCKER, "compose"): "docker-compose",
     (Ecosystem.GITHUB_ACTIONS, None): "github-actions",
 }
 
@@ -90,6 +93,8 @@ SETUP_COMMANDS: Mapping[str, tuple[str | None, str]] = {
     "nuget": (None, "dotnet restore"),
     "composer": (None, "composer install"),
 }
+
+PIP_EDITABLE_MANIFESTS = frozenset({"pyproject.toml", "setup.py"})
 
 SECRET_NAME = re.compile(r"SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|(^|_)KEY($|_)|API_KEY")
 OWNER = re.compile(r"^@[\w./-]+$|^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -173,8 +178,10 @@ def _dependabot_automerge_workflow() -> GeneratedFile:
     content = f"""# {GENERATED_HEADER}
 # Auto-merges patch updates once required checks pass. Needs "Allow auto-merge" in the
 # repository settings and a branch ruleset with required status checks.
+# pull_request_target, because Dependabot's pull_request runs get a read-only token. Safe
+# here only because no step checks out or runs code from the pull request: keep it so.
 name: dependabot-automerge
-on: pull_request
+on: pull_request_target
 permissions:
   contents: write
   pull-requests: write
@@ -309,12 +316,14 @@ def devcontainer(stack: Sequence[StackComponent]) -> tuple[GeneratedFile, ...]:
         features[reference] = {**features.get(reference, {}), **options}
         if component.workspace_root is not None:
             continue
-        tool_install, setup = SETUP_COMMANDS.get(component.package_manager or "", (None, ""))
+        tool_install, setup = _setup_commands(component)
         if tool_install and tool_install not in tool_installs:
             tool_installs.append(tool_install)
         if setup:
             command = (
-                setup if component.directory == "." else f"(cd {component.directory} && {setup})"
+                setup
+                if component.directory == "."
+                else f"(cd {shlex.quote(component.directory)} && {setup})"
             )
             if command not in setups:
                 setups.append(command)
@@ -332,6 +341,16 @@ def devcontainer(stack: Sequence[StackComponent]) -> tuple[GeneratedFile, ...]:
     )
 
 
+def _setup_commands(component: StackComponent) -> tuple[str | None, str]:
+    """The tool install and the dependency install for a component, run in its directory."""
+    if component.package_manager == "pip":
+        manifest = PurePosixPath(component.manifest).name
+        if manifest in PIP_EDITABLE_MANIFESTS:
+            return None, "python -m pip install -e ."
+        return None, f"python -m pip install -r {shlex.quote(manifest)}"
+    return SETUP_COMMANDS.get(component.package_manager or "", (None, ""))
+
+
 def codeowners(
     platform: Platform, default_owners: Sequence[str], owners_by_path: Mapping[str, str]
 ) -> tuple[GeneratedFile, ...]:
@@ -343,7 +362,8 @@ def codeowners(
     lines = [
         "# Code owners: reviews route to these owners. The last matching pattern wins.",
         f"* {' '.join(default_owners)}",
-        *(f"/{path.strip('/')}/ {owner}" for path, owner in sorted(owners_by_path.items())),
+        # A trailing slash limits a pattern to directories; keep whichever the caller gave.
+        *(f"/{path.lstrip('/')} {owner}" for path, owner in sorted(owners_by_path.items())),
     ]
     path = CODEOWNERS_PATHS.get(platform)
     if path is None:

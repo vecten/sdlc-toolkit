@@ -28,6 +28,8 @@ def components(*paths: str) -> set[tuple[str, str, str | None]]:
         (["composer.json"], ("php", ".", "composer")),
         (["infra/main.tf"], ("terraform", "infra", None)),
         (["images/api/Dockerfile"], ("docker", "images/api", None)),
+        (["docker-compose.yml"], ("docker", ".", "compose")),
+        (["deploy/compose.yaml"], ("docker", "deploy", "compose")),
         ([".github/workflows/ci.yml"], ("github_actions", ".", None)),
     ],
 )
@@ -84,3 +86,17 @@ def test_workspace_members_inherit_the_root_lockfile() -> None:
 @pytest.mark.parametrize("path", ["infra/tests/child/main.tf", "web/__tests__/package.json"])
 def test_ignores_manifests_under_test_directories(path: str) -> None:
     assert detect_stack([path]) == ()
+
+
+def test_a_project_with_its_own_npm_lockfile_is_not_a_workspace_member() -> None:
+    detected = detect_stack(
+        [
+            "package.json",
+            "pnpm-lock.yaml",
+            "tools/widget/package.json",
+            "tools/widget/package-lock.json",
+        ]
+    )
+    widget = next(component for component in detected if component.directory == "tools/widget")
+    assert widget.package_manager == "npm"
+    assert widget.workspace_root is None

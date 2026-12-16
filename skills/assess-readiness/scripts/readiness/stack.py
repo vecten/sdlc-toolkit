@@ -41,6 +41,9 @@ MANIFEST_RULES: tuple[tuple[str, Ecosystem, str | None], ...] = (
     ("*.tf", Ecosystem.TERRAFORM, None),
     ("Dockerfile", Ecosystem.DOCKER, None),
     ("*.Dockerfile", Ecosystem.DOCKER, None),
+    ("compose.y*ml", Ecosystem.DOCKER, "compose"),
+    ("compose.*.y*ml", Ecosystem.DOCKER, "compose"),
+    ("docker-compose*.y*ml", Ecosystem.DOCKER, "compose"),
 )
 
 # A lockfile beside a manifest names the package manager actually in use.
@@ -53,6 +56,8 @@ LOCKFILE_PACKAGE_MANAGERS: tuple[tuple[Ecosystem, str, str], ...] = (
     (Ecosystem.NODE, "yarn.lock", "yarn"),
     (Ecosystem.NODE, "bun.lock", "bun"),
     (Ecosystem.NODE, "bun.lockb", "bun"),
+    (Ecosystem.NODE, "package-lock.json", "npm"),
+    (Ecosystem.NODE, "npm-shrinkwrap.json", "npm"),
 )
 
 GITHUB_WORKFLOW_GLOBS = (".github/workflows/*.yml", ".github/workflows/*.yaml")

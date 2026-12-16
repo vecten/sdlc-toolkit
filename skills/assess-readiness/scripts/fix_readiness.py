@@ -116,7 +116,10 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
         help="codeowners: owner of everything (@user or @org/team), repeatable",
     )
     scaffold.add_argument(
-        "--owner", action="append", default=[], help="codeowners: PATH=@owner, repeatable"
+        "--owner",
+        action="append",
+        default=[],
+        help="codeowners: PATH=@owner, repeatable; end PATH with / to match directories only",
     )
     scaffold.add_argument("--write", action="store_true", help="write files (default: dry run)")
     return parser.parse_args(argv)
