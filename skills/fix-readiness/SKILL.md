@@ -38,7 +38,7 @@ Done when: the plan has no "Judge first" section, or the user chose to leave tho
 
 ### Step 2 — Agree the scope
 
-Show the plan. Recommend clearing the blocking level (the lowest level listed) first. Let the user drop criteria or fixers.
+Show the plan. Recommend clearing the blocking level first: the level in the plan's heading, which the repository must reach 80% on to climb. The plan lists the fixers holding its gaps first; gaps at lower levels, already past 80%, come after. Let the user drop criteria or fixers.
 
 Done when: the user confirmed which fixers to run.
 
@@ -50,14 +50,16 @@ Done when: every confirmed fixer reported its criteria as fixed, as guidance han
 
 ### Step 4 — Re-assess
 
-Run `assess-readiness` on each fixer's worktree (`--ref HEAD`, same apps and judgements, `--previous <report.json>`).
+Run `assess-readiness` on each fixer's worktree (`--ref HEAD`, same apps, `--previous <report.json>`). Judgements override file checks, so refresh them first: re-judge every criterion that fixer changed against HEAD, and carry over only the judgements for criteria it left alone.
 
-Done when: the comparison shows each fixed criterion improved, and you have the new level.
+Then measure the combined result. Each fixer branched from the default branch on its own, so no single worktree holds every fix. Make a throwaway integration branch in a new worktree off the default branch, merge every fixer branch the user confirmed into it, and assess it the same way. Remove that worktree and branch afterwards; never push it. If the branches conflict, report the per-branch results and mark the combined level unverified.
+
+Done when: the comparison shows each fixed criterion improved on its fixer's branch, and the combined level comes from the integration branch, or is marked unverified with the reason.
 
 ## Output format
 
 ```
-<repo>: Level N → Level M (after merge)
+<repo>: Level N → Level M (integration branch) · or Level M unverified: <reason>
 fix-<name>: <criterion> ✅ fixed (<commit>) · <criterion> 📋 guidance for <who> · <criterion> ⛔ blocked: <reason>
 Branches: readiness/<fixer> … (push and PR via finish-task, on approval)
 ```

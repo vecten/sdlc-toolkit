@@ -207,7 +207,7 @@ def _release_frequency(
         return Outcome.UNKNOWN, "releases: unreadable"
     window = timedelta(days=settings["window_days"])
     minimum = settings["minimum_releases"]
-    recent = sum(1 for date in facts.release_dates if now - date <= window)
+    recent = sum(1 for date in facts.release_dates if timedelta(0) <= now - date <= window)
     outcome = Outcome.PASS if recent >= minimum else Outcome.FAIL
     return outcome, f"{recent} releases in the last {window.days} days (minimum {minimum:g})"
 

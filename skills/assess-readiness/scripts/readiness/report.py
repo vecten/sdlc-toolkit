@@ -77,6 +77,7 @@ def _gaps(assessment: Assessment) -> str:
         result
         for result in assessment.results
         if result.criterion.level is blocking_level
+        and not result.criterion.informational
         and (score := criterion_score(result)) is not None
         and score < 1.0
     ]

@@ -254,6 +254,12 @@ def test_three_releases_in_ninety_days_pass() -> None:
     assert outcomes([RELEASES], {}, facts=facts)[("release_frequency", ".")] is Outcome.PASS
 
 
+def test_upcoming_releases_do_not_count() -> None:
+    dates = [NOW - timedelta(days=1), NOW + timedelta(days=5), NOW + timedelta(days=30)]
+    facts = hosting_facts(release_dates=dates)
+    assert outcomes([RELEASES], {}, facts=facts)[("release_frequency", ".")] is Outcome.FAIL
+
+
 def test_releases_older_than_ninety_days_do_not_count() -> None:
     dates = [NOW - timedelta(days=days) for days in (1, 40, 91)]
     facts = hosting_facts(release_dates=dates)

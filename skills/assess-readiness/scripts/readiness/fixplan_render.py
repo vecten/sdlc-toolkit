@@ -50,4 +50,9 @@ def render_fix_plan(plan: FixPlan) -> str:
             f"| {', '.join(item.also_fixed_by) or '-'} |"
             for item in task.items
         )
+        if task.fixer == UNASSIGNED_FIXER:
+            lines += [
+                "",
+                *(f"- `{item.criterion.id}`: {item.criterion.remediation}" for item in task.items),
+            ]
     return "\n".join(lines) + "\n"

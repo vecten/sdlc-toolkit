@@ -108,6 +108,16 @@ def test_fixers_holding_the_blocking_level_come_first() -> None:
     assert [task.fixer for task in plan.tasks][:2] == ["fix-code-quality", "fix-test-suite"]
 
 
+def test_a_repository_past_a_level_works_on_the_level_it_must_clear_next() -> None:
+    document = json.loads(report(FILES))
+    document["achieved_level"] = int(Level.DOCUMENTED)
+    plan = plan_fixes(RUBRIC, parse_report_for_fixes(json.dumps(document)))
+    fixers = [task.fixer for task in plan.tasks]
+    assert fixers[:2] == ["fix-agent-docs", "fix-repo-governance"]
+    agent_docs = next(task for task in plan.tasks if task.fixer == "fix-agent-docs")
+    assert [item.criterion.id for item in agent_docs.items] == ["agents_md"]
+
+
 def test_an_item_names_its_failing_apps_mode_and_secondary_fixers() -> None:
     plan = plan_fixes(RUBRIC, parse_report_for_fixes(report(FILES)))
     [task] = [task for task in plan.tasks if task.fixer == "fix-test-suite"]
@@ -187,3 +197,5 @@ def test_a_criterion_without_fixers_is_planned_as_unassigned() -> None:
     )
     plan = plan_fixes(rubric, parse_report_for_fixes(json_module.dumps(document)))
     assert any(task.fixer == UNASSIGNED_FIXER for task in plan.tasks)
+    text = render_fix_plan(plan)
+    assert "add ci_budget" in text.split("no fixer skill", 1)[1]

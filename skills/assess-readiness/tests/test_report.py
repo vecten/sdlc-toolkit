@@ -134,3 +134,24 @@ def test_a_criterion_that_became_unreadable_is_not_reported_as_regressed() -> No
     regressed = text.split("### Regressed")[1].split("###")[0].split("Still not")[0]
     assert "branch_protection" not in regressed
     assert "branch_protection" in text.split("### No longer readable")[1]
+
+
+def test_a_failing_informational_criterion_is_not_a_gap_that_blocks_the_level() -> None:
+    note_only = replace(
+        criterion("adr_index", file_matches=[FileMatch(globs=("docs/adr/README.md",))]),
+        informational=True,
+    )
+    result = build_assessment(
+        rubric=Rubric(version="test", criteria=(*RUBRIC.criteria, note_only)),
+        files=InMemoryRepoFiles({"README.md": ""}),
+        apps=(ROOT_APP,),
+        facts=hosting_facts(),
+        judgements=NO_JUDGEMENTS,
+        assessed_at=datetime(2026, 12, 12, tzinfo=UTC),
+        repository="acme/widgets",
+        ref="origin/main",
+        commit="abc123",
+    )
+    gaps = render_markdown(result, previous=None).split("## Gaps at", 1)[1].split("\n## ", 1)[0]
+    assert "linter" in gaps
+    assert "adr_index" not in gaps

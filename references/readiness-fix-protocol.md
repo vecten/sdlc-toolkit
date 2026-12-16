@@ -59,7 +59,7 @@ Done when: `git log` shows one commit per fixed criterion and `git status` is cl
 
 ## 6. Verify
 
-Run the repository's own checks through its task runner (lint, types, tests). Then re-assess the worktree: `assess_readiness.py --repo <worktree> --ref HEAD [--app ...] --previous <report.json>`, with the same apps and judgements as the original report.
+Run the repository's own checks through its task runner (lint, types, tests). Then re-assess the worktree: `assess_readiness.py --repo <worktree> --ref HEAD [--app ...] --previous <report.json>`, with the same apps as the original report. Judgements override file checks: re-judge each criterion you changed against HEAD, citing the files as they are now, and carry over only the judgements for criteria you did not touch.
 
 Done when: every automated or interactive criterion you fixed now passes in the new report, or you state why it does not (e.g. the matcher does not know the chosen tool: add a judgement naming the file). Guidance criteria stay failing until the person acts; list them.
 

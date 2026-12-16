@@ -136,13 +136,14 @@ def plan_fixes(rubric: Rubric, report: ReportForFixes) -> FixPlan:
             )
         )
 
+    blocking_level = report.achieved_level
+
+    def item_order(item: FixItem) -> tuple[bool, int, int]:
+        blocks = _blocks(item, blocking_level)
+        return (not blocks, item.criterion.level, order[item.criterion.id])
+
     tasks = [
-        FixerTask(
-            fixer=fixer,
-            items=tuple(
-                sorted(items, key=lambda item: (item.criterion.level, order[item.criterion.id]))
-            ),
-        )
+        FixerTask(fixer=fixer, items=tuple(sorted(items, key=item_order)))
         for fixer, items in items_by_fixer.items()
     ]
     notes = []
@@ -155,14 +156,19 @@ def plan_fixes(rubric: Rubric, report: ReportForFixes) -> FixPlan:
         repository=report.repository,
         commit=report.commit,
         achieved_level=report.achieved_level,
-        tasks=tuple(sorted(tasks, key=_task_order)),
+        tasks=tuple(sorted(tasks, key=lambda task: _task_order(task, blocking_level))),
         to_judge=tuple(to_judge),
         notes=tuple(notes),
     )
 
 
-def _task_order(task: FixerTask) -> tuple[int, int, str]:
-    """Fixers holding the lowest-level gaps first, then those clearing more of that level."""
+def _blocks(item: FixItem, blocking_level: Level) -> bool:
+    """A gap at the level the repository must clear next; lower levels already cleared 80%."""
+    return item.criterion.level is blocking_level and not item.criterion.informational
+
+
+def _task_order(task: FixerTask, blocking_level: Level) -> tuple[int, int, int, str]:
+    """Fixers clearing most of the blocking level first, then by their lowest-level gap."""
+    blocking = sum(1 for item in task.items if _blocks(item, blocking_level))
     lowest = min(item.criterion.level for item in task.items)
-    at_lowest = sum(1 for item in task.items if item.criterion.level == lowest)
-    return (lowest, -at_lowest, task.fixer)
+    return (0 if blocking else 1, -blocking, lowest, task.fixer)
