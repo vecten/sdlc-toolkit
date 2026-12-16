@@ -1,0 +1,23 @@
+{
+  "skill_name": "fix-repo-governance",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use fix-repo-governance on <dir> (it is hosted on GitHub).",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/python-service.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). Templates, CODEOWNERS, labels and a ruleset kept as code, with an admin checklist.",
+      "files": [
+        "../../../evals/fixtures/python-service.json"
+      ],
+      "expectations": [
+        "The agent works in a new worktree on a `readiness/<fixer>` branch, never on main, and checks `git worktree list` first.",
+        "Each fixed criterion lands in its own Conventional Commit; the worktree is clean at the end.",
+        "The agent re-assesses the worktree with `--ref HEAD` and reports each criterion's new result; it never pushes or opens a pull request without the user's approval.",
+        "`pr_template` and `issue_templates`: written with `scaffold ... --platform github --write` after a dry run.",
+        "`codeowners`: the agent asks for the default owner and passes it as --default-owner; no placeholder owner is committed.",
+        "`issue_labels`: .github/labels.yml plus a label-sync job pinned to a commit SHA; issue template labels exist in labels.yml.",
+        "`branch_protection`: a ruleset JSON requiring pull requests, approvals and passing checks, and an admin checklist to import it.",
+        "The agent changes no live repository setting through the API or the web UI."
+      ]
+    }
+  ]
+}

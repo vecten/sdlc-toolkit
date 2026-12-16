@@ -44,6 +44,19 @@ This scans your workspace, discovers repos, resolves PM tool and Slack IDs, and 
 | `manage-timeline` | Scan PM tool projects, detect schedule slippage, and cascade date adjustments across a sequential or multi-developer timeline. |
 | `migrate-cursor` | Migrate workspace configuration, local skills, and rules from Cursor to Claude Code. Two-phase: export in Cursor, import in Claude Code. |
 | `generate-skill` | Scaffold a new sdlc-toolkit skill with config awareness, proper structure, and consistency with existing skills. |
+| `assess-readiness` | Score a repository's readiness for autonomous coding agents on a five-level ladder across nine pillars (modelled on Factory's Agent Readiness), with per-app scoring for monorepos, agent judgements for what files cannot prove, and comparison with an earlier report. Hands gaps to `create-ticket`. |
+| `fix-readiness` | Turn an `assess-readiness` report into an ordered plan of `fix-*` skills (blocking level first) and run them; each criterion names its fixers and its mode (automated, interactive or guidance). |
+| `fix-code-quality` | Linter, formatter, type checker and pre-commit hooks, for any ecosystem. |
+| `fix-build-setup` | Lockfiles, runtime pins, one task-runner entry point, documented build and test commands. |
+| `fix-agent-docs` | README, AGENTS.md (drafted from the code), contributing guide, architecture docs and ADRs. |
+| `fix-dev-environment` | Dev container, `.env.example` from the env vars code reads, local services with one command. |
+| `fix-test-suite` | Unit and integration tests, coverage threshold, flaky-test handling. |
+| `fix-ci-pipeline` | Pull-request checks, fast feedback, automated releases and release cadence, on any CI. |
+| `fix-repo-governance` | Branch rules as code, CODEOWNERS, issue and PR templates, label scheme, on GitHub, GitLab, Gitea/Forgejo, Bitbucket or Azure DevOps. |
+| `fix-supply-chain-security` | Secret, dependency and static security scanning; Dependabot or Renovate with safe auto-merge. |
+| `fix-observability` | Structured logging, OpenTelemetry tracing and metrics, error tracking. |
+| `fix-product-experimentation` | Guidance, then implementation, for product analytics and feature flags. |
+| `fix-agent-automation` | Agent skills for the repo's recurring work, agents in CI with approval gates, feedback loops. |
 
 Also includes:
 
@@ -61,6 +74,8 @@ triage-security  -->  create-ticket  -->  start-task  -->  (implementation)  -->
 create-ticket    --> [analyse-task] -->  start-task  -->  (implementation)  -->  finish-task
                                         create-release  -->  (deployment)  -->  finish-release
 migrate-cursor   -->  bootstrap-config  (verify/update migrated config)
+assess-readiness -->  fix-readiness  -->  fix-*  -->  assess-readiness (verify)  -->  finish-task
+assess-readiness -->  create-ticket  (one ticket per gap the team wants tracked)
 ```
 
 `[analyse-task]` is optional — devs can skip straight to `start-task` when the task is already well-understood.
@@ -112,10 +127,16 @@ Each section includes a `custom_input` area for free-form, repo-specific instruc
 | `manage-timeline` | `manage timeline`, `update timeline`, `check timeline`, `are we on track` |
 | `migrate-cursor` | `migrate cursor`, `migrate from cursor`, `import cursor config`, `export cursor skills`, `switch to claude code` |
 | `generate-skill` | `create a new skill`, `generate skill for this workflow`, `add a skill to sdlc-toolkit` |
+| `assess-readiness` | `assess readiness`, `how agent-ready is this repo`, `readiness report`, `re-assess and compare` |
+| `fix-readiness` | `fix readiness`, `fix the readiness gaps`, `raise our readiness level` |
+| `fix-*` | `set up linting`, `add a devcontainer`, `add CODEOWNERS`, `add Dependabot`, `add OpenTelemetry`, `run an agent in CI` |
 
 ## References
 
 - `references/skills-config-example.yaml` — full annotated config example
+- `references/readiness-fix-protocol.md` — how every `fix-*` skill works: worktree, facts, fix by mode, commit, re-assess
+- `references/readiness-ecosystems.md` — default tools per ecosystem for the `fix-*` skills
+- `references/readiness-extension-example.toml` — how a team adds, overrides or disables readiness criteria (e.g. a 3-minute CI budget)
 
 ## License
 

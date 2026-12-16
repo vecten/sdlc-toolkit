@@ -1,0 +1,22 @@
+{
+  "skill_name": "fix-agent-automation",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use fix-agent-automation on <dir>.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/python-service.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). A first repo skill, an agent-in-CI workflow with approval gates, and a feedback-loop plan with an owner.",
+      "files": [
+        "../../../evals/fixtures/python-service.json"
+      ],
+      "expectations": [
+        "The agent works in a new worktree on a `readiness/<fixer>` branch, never on main, and checks `git worktree list` first.",
+        "Each fixed criterion lands in its own Conventional Commit; the worktree is clean at the end.",
+        "The agent re-assesses the worktree with `--ref HEAD` and reports each criterion's new result; it never pushes or opens a pull request without the user's approval.",
+        "`agent_workflows`: with no PR or issue history in the fixture, the agent asks which recurring workflow costs the team most, then writes one skill under .claude/skills/ and runs it once.",
+        "`agents_in_ci`: the workflow pins its action to a commit SHA, has a timeout and least-privilege permissions, reads the credential from CI secrets, and cannot run with secrets on untrusted fork events.",
+        "`agents_in_ci`: the agent's output needs a human to merge it.",
+        "`self_improving_feedback`: a guidance note names an owner, where agent failures are collected and the first scheduled re-assessment date."
+      ]
+    }
+  ]
+}

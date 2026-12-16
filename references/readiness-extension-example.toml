@@ -1,0 +1,48 @@
+# Example consumer extension for the assess-readiness rubric.
+#
+# Put it in the assessed repository as .readiness/criteria.toml (read at the assessed ref), or
+# pass it with --criteria-extension to assess_readiness.py and fix_readiness.py plan; several
+# extensions apply in order. Criteria use the same fields as criteria.toml; `fixers` may name
+# any skill, or none (the fix plan then lists the criterion under its remediation).
+# Custom criteria count toward the level unless `informational = true`.
+
+version = "example-1"
+
+# A stricter CI budget than the base `fast_ci` (10 minutes), as its own criterion.
+[[criteria]]
+id = "ci_budget"
+title = "Change-request CI within 3 minutes"
+pillar = "build_system"
+level = 4
+scope = "repository"
+remediation = "Keep the median change-request pipeline under three minutes: cache, parallelise, move slow tiers off the change-request path."
+fixers = ["fix-ci-pipeline"]
+fix_mode = "interactive"
+hosting = "fast_ci"
+[criteria.hosting_params]
+max_median_minutes = 3
+
+# A house rule checked from files, reported but not counted toward the level.
+[[criteria]]
+id = "adr_index"
+title = "Decision records have an index"
+pillar = "documentation"
+level = 3
+scope = "repository"
+remediation = "Keep docs/adr/README.md listing every ADR with its status."
+fix_mode = "automated"
+informational = true
+[[criteria.files]]
+globs = ["docs/adr/README.md", "docs/decisions/README.md"]
+
+# Change a base criterion's threshold or level.
+[[override]]
+id = "release_frequency"
+[override.hosting_params]
+window_days = 30
+minimum_releases = 2
+
+# Drop a base criterion that does not apply to this organisation, saying why.
+[[disable]]
+id = "experiment_infrastructure"
+reason = "Internal tools without product experiments"

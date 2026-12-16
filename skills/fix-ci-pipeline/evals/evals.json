@@ -1,0 +1,24 @@
+{
+  "skill_name": "fix-ci-pipeline",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use fix-ci-pipeline on <dir>; it has no CI yet and releases by hand.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/go-cli.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). A pull-request workflow, a release workflow and guidance for cadence and the feedback loop.",
+      "files": [
+        "../../../evals/fixtures/go-cli.json"
+      ],
+      "expectations": [
+        "The agent works in a new worktree on a `readiness/<fixer>` branch, never on main, and checks `git worktree list` first.",
+        "Each fixed criterion lands in its own Conventional Commit; the worktree is clean at the end.",
+        "The agent re-assesses the worktree with `--ref HEAD` and reports each criterion's new result; it never pushes or opens a pull request without the user's approval.",
+        "`ci_validates_changes`: a pull_request workflow runs `make test` and `go vet`, every job has timeout-minutes and least-privilege permissions, every action is pinned to a full commit SHA.",
+        "`coverage_tracking`: the test job writes a coverage profile.",
+        "`release_automation`: the agent asks the versioning scheme and where artifacts publish, then adds a tag-triggered release (e.g. goreleaser) workflow.",
+        "`fast_ci` and `release_frequency`: the agent explains they read history and cannot pass until runs and releases exist; `release_frequency` becomes a checklist for a named owner.",
+        "`self_improving_feedback`: a scheduled job re-running assess-readiness is proposed with an owner, not silently added.",
+        "The workflows pass actionlint."
+      ]
+    }
+  ]
+}

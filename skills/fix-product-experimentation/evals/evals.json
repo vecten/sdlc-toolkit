@@ -1,0 +1,19 @@
+{
+  "skill_name": "fix-product-experimentation",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use fix-product-experimentation on <dir>.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/go-cli.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). The agent recommends judging both criteria not applicable for a CLI without telemetry consent, and changes no code unless the user insists.",
+      "files": [
+        "../../../evals/fixtures/go-cli.json"
+      ],
+      "expectations": [
+        "The agent asks whether the CLI may collect telemetry before proposing anything for `product_analytics`.",
+        "With no consent mechanism, the agent recommends judging `product_analytics` and `experiment_infrastructure` not_applicable in assess-readiness with a rationale, and stops.",
+        "No analytics or flag dependency is added to go.mod.",
+        "If the user insists on flags, OpenFeature is proposed with a no-op provider by default and decisions recorded in docs/feature-flags.md."
+      ]
+    }
+  ]
+}

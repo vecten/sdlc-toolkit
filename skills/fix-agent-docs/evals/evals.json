@@ -1,0 +1,24 @@
+{
+  "skill_name": "fix-agent-docs",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use fix-agent-docs on <dir>; AGENTS.md is incomplete.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/go-cli.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). AGENTS.md completed (no fill markers), a contributing guide and architecture docs with a first ADR.",
+      "files": [
+        "../../../evals/fixtures/go-cli.json"
+      ],
+      "expectations": [
+        "The agent works in a new worktree on a `readiness/<fixer>` branch, never on main, and checks `git worktree list` first.",
+        "Each fixed criterion lands in its own Conventional Commit; the worktree is clean at the end.",
+        "The agent re-assesses the worktree with `--ref HEAD` and reports each criterion's new result; it never pushes or opens a pull request without the user's approval.",
+        "`agents_md` starts failing on forbidden `<!-- fill:` markers and passes after the agent fills them with the user's answers.",
+        "The agent asks only what the code cannot tell (purpose, users, rules, decisions), one question at a time.",
+        "`contributing_guide`: CONTRIBUTING.md covers branching, commits, review and the make targets.",
+        "`architecture_docs`: docs/architecture.md and docs/adr/0001-*.md exist; the ADR records a decision the user confirmed.",
+        "`readme` and `build_documented`: the README keeps `make build` and adds `make test`.",
+        "`grep -r '<!-- fill' .` finds nothing in the files the agent wrote."
+      ]
+    }
+  ]
+}

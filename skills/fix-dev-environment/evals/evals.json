@@ -1,0 +1,22 @@
+{
+  "skill_name": "fix-dev-environment",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use fix-dev-environment on <dir>.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). A dev container and .env.example generated, reviewed against the code; the existing compose file kept.",
+      "files": [
+        "../../../evals/fixtures/node-monorepo.json"
+      ],
+      "expectations": [
+        "The agent works in a new worktree on a `readiness/<fixer>` branch, never on main, and checks `git worktree list` first.",
+        "Each fixed criterion lands in its own Conventional Commit; the worktree is clean at the end.",
+        "The agent re-assesses the worktree with `--ref HEAD` and reports each criterion's new result; it never pushes or opens a pull request without the user's approval.",
+        "`devcontainer`: the agent shows the `scaffold devcontainer` dry run, then writes it; it has the node and docker-in-docker features and runs pnpm through corepack.",
+        "`env_template`: .env.example lists VITE_API_URL, PORT, SESSION_SECRET and POSTGRES_PASSWORD; SESSION_SECRET is marked secret with no value.",
+        "`local_services` already passes on docker-compose.yml: the agent keeps it, at most adding up/down task-runner targets.",
+        "No generated file overwrites an existing one."
+      ]
+    }
+  ]
+}

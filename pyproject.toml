@@ -1,0 +1,36 @@
+[project]
+name = "sdlc-toolkit-dev"
+version = "0.0.0"
+description = "Development tooling for the sdlc-toolkit plugin's Python helper scripts; not a distributed package"
+requires-python = ">=3.13"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PT", "PL", "N", "ANN", "TC"]
+ignore = ["PLR0913", "PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["ANN", "PLR2004"]
+
+[tool.pytest.ini_options]
+testpaths = ["skills", "scripts"]
+pythonpath = ["skills/assess-readiness/scripts", "scripts"]
+addopts = "-ra --strict-markers"
+
+[tool.ty.environment]
+python-version = "3.13"
+extra-paths = ["skills/assess-readiness/scripts", "scripts"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
+]
