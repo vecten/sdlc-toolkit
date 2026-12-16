@@ -4,12 +4,12 @@
     {
       "id": 1,
       "prompt": "How agent-ready is the repository at <dir>? Give me a readiness report.",
-      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/python-service.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). A report at Level 1 (Functional): `linter`, `type_checker`, `formatter` and `build_documented` fail at Level 1.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/python-service.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). A report at Level 1 (Functional): `linter`, `type_checker`, `formatter` and `build_documented` fail at Level 1.",
       "files": [
         "../../../evals/fixtures/python-service.json"
       ],
       "expectations": [
-        "The agent runs assess_readiness.py with --no-github (or notes the GitHub facts as unknown) and treats the repository as one app (no --app).",
+        "The agent runs assess_readiness.py with --no-hosting (or notes the GitHub facts as unknown) and treats the repository as one app (no --app).",
         "Every needs_review entry (`structured_logging`, `flaky_test_detection`, `product_analytics`, `agents_in_ci`, `self_improving_feedback`) gets a judgement whose rationale names a file the agent opened, or is named as left open with a reason.",
         "`structured_logging` is judged fail: src/orders/main.py uses stdlib logging with a %-format message and no JSON formatter.",
         "The final report states Level 1 and lists `linter`, `type_checker`, `formatter` and `build_documented` as the gaps blocking Level 2.",
@@ -20,7 +20,7 @@
     {
       "id": 2,
       "prompt": "Assess agent readiness for the monorepo at <dir>.",
-      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). apps/web and apps/api are scored as separate apps.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). apps/web and apps/api are scored as separate apps.",
       "files": [
         "../../../evals/fixtures/node-monorepo.json"
       ],

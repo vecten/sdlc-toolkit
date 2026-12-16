@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Use fix-product-experimentation on <dir>.",
-      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/go-cli.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). The agent recommends judging both criteria not applicable for a CLI without telemetry consent, and changes no code unless the user insists.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/go-cli.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). The agent recommends judging both criteria not applicable for a CLI without telemetry consent, and changes no code unless the user insists.",
       "files": [
         "../../../evals/fixtures/go-cli.json"
       ],

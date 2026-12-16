@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Use fix-repo-governance on <dir> (it is hosted on GitHub).",
-      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/python-service.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). Templates, CODEOWNERS, labels and a ruleset kept as code, with an admin checklist.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/python-service.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). Templates, CODEOWNERS, labels and a ruleset kept as code, with an admin checklist.",
       "files": [
         "../../../evals/fixtures/python-service.json"
       ],

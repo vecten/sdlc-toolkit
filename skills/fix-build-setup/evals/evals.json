@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Use fix-build-setup on <dir>.",
-      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). A task runner wrapping the pnpm commands, a pinned Node version, and a README development section.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). A task runner wrapping the pnpm commands, a pinned Node version, and a README development section.",
       "files": [
         "../../../evals/fixtures/node-monorepo.json"
       ],

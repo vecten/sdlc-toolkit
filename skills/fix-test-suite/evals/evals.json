@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Use fix-test-suite on <dir>: apps/web has no tests and nothing measures coverage.",
-      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). Vitest in apps/web with tests for greet, coverage with a threshold, an integration tier and a flake policy.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). Vitest in apps/web with tests for greet, coverage with a threshold, an integration tier and a flake policy.",
       "files": [
         "../../../evals/fixtures/node-monorepo.json"
       ],

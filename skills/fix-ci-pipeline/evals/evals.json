@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Use fix-ci-pipeline on <dir>; it has no CI yet and releases by hand.",
-      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/go-cli.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). A pull-request workflow, a release workflow and guidance for cadence and the feedback loop.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/go-cli.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). A pull-request workflow, a release workflow and guidance for cadence and the feedback loop.",
       "files": [
         "../../../evals/fixtures/go-cli.json"
       ],

@@ -1,6 +1,9 @@
 """Readiness skills ship skill-creator evals; a human runs them, since running calls a model."""
 
 import json
+import re
+import subprocess
+import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +21,16 @@ FIXTURES = SKILLS_DIR.parent / "evals" / "fixtures"
 READINESS_SKILLS = sorted(
     ["assess-readiness", *(path.name for path in SKILLS_DIR.glob("fix-*") if path.is_dir())]
 )
+
+
+SCRIPTS = SKILLS_DIR / "assess-readiness" / "scripts"
+COMMAND_LINES = (
+    ("assess_readiness.py",),
+    ("fix_readiness.py", "plan"),
+    ("fix_readiness.py", "facts"),
+    ("fix_readiness.py", "scaffold"),
+)
+OPTION = re.compile(r"--[a-z][a-z-]*")
 
 
 def evals(skill: str) -> dict:
@@ -102,3 +115,20 @@ def test_go_cli_fixture_starts_where_its_evals_say() -> None:
     assert outcomes["agents_md"]["."] == "fail"
     assert outcomes["ci_validates_changes"]["."] == "fail"
     assert outcomes["readme"]["."] == "pass"
+
+
+def test_every_option_an_eval_names_exists_in_the_scripts() -> None:
+    known: set[str] = set()
+    for script, *subcommand in COMMAND_LINES:
+        help_text = subprocess.run(
+            [sys.executable, str(SCRIPTS / script), *subcommand, "--help"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        ).stdout
+        known.update(OPTION.findall(help_text))
+    named = {
+        option for skill in READINESS_SKILLS for option in OPTION.findall(json.dumps(evals(skill)))
+    }
+    assert named - known == set()

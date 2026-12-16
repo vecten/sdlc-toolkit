@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Use fix-observability on <dir>; it runs as a web service.",
-      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/python-service.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). JSON logs with a correlation id, OpenTelemetry tracing and metrics, error tracking, configured by environment.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/python-service.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). JSON logs with a correlation id, OpenTelemetry tracing and metrics, error tracking, configured by environment.",
       "files": [
         "../../../evals/fixtures/python-service.json"
       ],

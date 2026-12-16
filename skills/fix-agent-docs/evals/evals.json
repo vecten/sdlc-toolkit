@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Use fix-agent-docs on <dir>; AGENTS.md is incomplete.",
-      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/go-cli.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). AGENTS.md completed (no fill markers), a contributing guide and architecture docs with a first ADR.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/go-cli.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). AGENTS.md completed (no fill markers), a contributing guide and architecture docs with a first ADR.",
       "files": [
         "../../../evals/fixtures/go-cli.json"
       ],

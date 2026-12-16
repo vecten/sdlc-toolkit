@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Here is the readiness report for <dir> (report.json). Fix the gaps.",
-      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so GitHub facts are unknown: assess with --no-github). The agent first produces report.json with assess-readiness (apps/web, apps/api). A fix plan, a scope the user confirms, then the fixers run one after another.",
+      "expected_output": "Starting state: `make eval-fixture FIXTURE=evals/fixtures/node-monorepo.json OUT=<dir>` creates the repository (committed on main, no remote, so hosting facts are unknown: assess with --no-hosting). The agent first produces report.json with assess-readiness (apps/web, apps/api). A fix plan, a scope the user confirms, then the fixers run one after another.",
       "files": [
         "../../../evals/fixtures/node-monorepo.json"
       ],
