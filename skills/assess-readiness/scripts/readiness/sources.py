@@ -20,6 +20,8 @@ COMMAND_TIMEOUT_SECONDS = 60
 GREP_PATHS_PER_CALL = 200
 GIT_GREP_NO_MATCH = 1
 RECENT_PR_COMMITS = 20
+GITHUB_DEFAULT_HOST = "github.com"
+GITLAB_NO_ACCESS = 0
 REPOSITORY_NAME = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 SCP_REMOTE = re.compile(r"^[\w.-]+@(?P<host>[^:/]+):(?P<path>.+)$")
 URL_REMOTE = re.compile(r"^[a-z+]+://(?:[^@/]+@)?(?P<host>[^:/]+)(?::\d+)?/(?P<path>.+)$")
@@ -170,11 +172,14 @@ class _ApiCallFailedError(Exception):
 class GitHubCliFactsSource:
     """Reads GitHub settings with `gh api`; a fact it cannot read stays None with a note why."""
 
-    def __init__(self, repository: str, runner: CommandRunner) -> None:
+    def __init__(
+        self, repository: str, runner: CommandRunner, host: str = GITHUB_DEFAULT_HOST
+    ) -> None:
         if not REPOSITORY_NAME.match(repository):
             raise SourceError(f"GitHub repository must be owner/name, got {repository!r}")
         self._repository = repository
         self._runner = runner
+        self._host = host
 
     def fetch(self) -> HostingFacts:
         notes: list[str] = []
@@ -209,16 +214,38 @@ class GitHubCliFactsSource:
             return None
 
     def _branch_protected(self, base: str, branch: str) -> bool:
+        """True only when a merge into the branch needs at least one approving review."""
+        encoded = quote(branch, safe="")
+        rules_readable = True
         try:
-            rules = self._json(f"{base}/rules/branches/{branch}")
+            rules = self._json(f"{base}/rules/branches/{encoded}")
             if isinstance(rules, list) and any(
-                isinstance(rule, dict) and rule.get("type") == "pull_request" for rule in rules
+                _requires_approval(rule.get("parameters"))
+                for rule in rules
+                if isinstance(rule, dict) and rule.get("type") == "pull_request"
             ):
                 return True
         except _ApiCallFailedError:
-            logger.info("branch rules unreadable, falling back to the branch's protected flag")
-        branch_info = self._json(f"{base}/branches/{branch}")
-        return isinstance(branch_info, dict) and branch_info.get("protected") is True
+            rules_readable = False
+            logger.info("branch rules unreadable, falling back to classic branch protection")
+        branch_info = self._json(f"{base}/branches/{encoded}")
+        if not (isinstance(branch_info, dict) and branch_info.get("protected") is True):
+            if rules_readable:
+                return False
+            raise _ApiCallFailedError(
+                f"rulesets for {branch!r} unreadable and the branch has no classic protection"
+            )
+        # The protected flag is also set by status-check or force-push rules alone.
+        try:
+            reviews = self._json(
+                f"{base}/branches/{encoded}/protection/required_pull_request_reviews"
+            )
+        except _ApiCallFailedError as error:
+            raise _ApiCallFailedError(
+                f"{branch!r} is protected but its review requirement is unreadable "
+                f"(needs admin access): {error}"
+            ) from error
+        return _requires_approval(reviews)
 
     def _secret_scanning(self, repo: dict[str, object], notes: list[str]) -> bool | None:
         settings = repo.get("security_and_analysis")
@@ -246,24 +273,32 @@ class GitHubCliFactsSource:
         )
 
     def _pr_feedback(self, base: str) -> tuple[float, ...]:
-        """Minutes until the slowest successful run finished, per recent pull-request commit."""
+        """Minutes from the first run queued to the last run finished, per pull-request commit.
+
+        Re-run attempts are skipped: their creation time is the original run's, so the span
+        would include however long nobody looked.
+        """
         runs = self._json(f"{base}/actions/runs?event=pull_request&status=success&per_page=100")
         workflow_runs = runs.get("workflow_runs") if isinstance(runs, dict) else None
         if not isinstance(workflow_runs, list):
             raise _ApiCallFailedError(f"expected workflow_runs, got {runs!r:.80}")
-        slowest: dict[str, float] = defaultdict(float)
+        first_queued: dict[str, datetime] = {}
+        last_finished: dict[str, datetime] = {}
         for run in workflow_runs:
-            if not isinstance(run, dict):
+            if not isinstance(run, dict) or run.get("run_attempt", 1) != 1:
                 continue
-            started, finished = run.get("run_started_at"), run.get("updated_at")
-            if not isinstance(started, str) or not isinstance(finished, str):
+            created, finished = run.get("created_at"), run.get("updated_at")
+            if not isinstance(created, str) or not isinstance(finished, str):
                 continue
-            minutes = (
-                datetime.fromisoformat(finished) - datetime.fromisoformat(started)
-            ).total_seconds() / 60
             sha = str(run.get("head_sha"))
-            slowest[sha] = max(slowest[sha], minutes)
-        durations = tuple(list(slowest.values())[:RECENT_PR_COMMITS])
+            queued_at = datetime.fromisoformat(created)
+            finished_at = datetime.fromisoformat(finished)
+            first_queued[sha] = min(first_queued.get(sha, queued_at), queued_at)
+            last_finished[sha] = max(last_finished.get(sha, finished_at), finished_at)
+        durations = tuple(
+            (last_finished[sha] - first_queued[sha]).total_seconds() / 60
+            for sha in list(first_queued)[:RECENT_PR_COMMITS]
+        )
         if durations:
             logger.info(
                 "pull-request feedback times read",
@@ -281,7 +316,7 @@ class GitHubCliFactsSource:
             ) from error
 
     def _call(self, *args: str) -> str:
-        result = self._runner.run(["gh", "api", *args])
+        result = self._runner.run(["gh", "api", "--hostname", self._host, *args])
         if result.returncode != 0:
             first_line = (result.stderr.strip().splitlines() or [f"exit {result.returncode}"])[0]
             raise _ApiCallFailedError(f"gh api failed: {first_line}")
@@ -290,6 +325,13 @@ class GitHubCliFactsSource:
 
 class _Reader[T](Protocol):
     def __call__(self) -> T: ...
+
+
+def _requires_approval(parameters: object) -> bool:
+    if not isinstance(parameters, dict):
+        return False
+    count = parameters.get("required_approving_review_count")
+    return isinstance(count, int) and count >= 1
 
 
 class WorkingTreeWriter:
@@ -363,13 +405,29 @@ class GitLabCliFactsSource:
             return None
 
     def _protected(self, branch: str) -> bool:
-        try:
-            self._json(f"{self._project}/protected_branches/{quote(branch, safe='')}")
-        except _ApiCallFailedError as error:
-            if "404" in str(error):
-                return False
-            raise
-        return True
+        """True only when no one may push directly and a merge request needs an approval."""
+        rules = self._json(f"{self._project}/protected_branches?per_page=100")
+        if not isinstance(rules, list):
+            raise _ApiCallFailedError(f"expected a list of protected branches, got {rules!r:.80}")
+        matching = [
+            rule
+            for rule in rules
+            if isinstance(rule, dict) and _gitlab_branch_matches(str(rule.get("name", "")), branch)
+        ]
+        # GitLab applies the most permissive of the matching rules.
+        if not matching or not all(_gitlab_blocks_pushes(rule) for rule in matching):
+            return False
+        approval_rules = self._json(f"{self._project}/approval_rules?per_page=100")
+        if not isinstance(approval_rules, list):
+            raise _ApiCallFailedError(
+                f"expected a list of approval rules, got {approval_rules!r:.80}"
+            )
+        matching_names = {str(rule.get("name")) for rule in matching}
+        return any(
+            _gitlab_approval_applies(rule, matching_names)
+            for rule in approval_rules
+            if isinstance(rule, dict)
+        )
 
     def _labels(self) -> tuple[str, ...]:
         labels = self._json(f"{self._project}/labels?per_page=100")
@@ -422,13 +480,41 @@ class GitLabCliFactsSource:
             ) from error
 
 
+def _gitlab_branch_matches(pattern: str, branch: str) -> bool:
+    """GitLab protected-branch names match literally, with `*` as the only wildcard."""
+    expression = ".*".join(re.escape(part) for part in pattern.split("*"))
+    return re.fullmatch(expression, branch) is not None
+
+
+def _gitlab_blocks_pushes(rule: dict[str, object]) -> bool:
+    levels = rule.get("push_access_levels")
+    return isinstance(levels, list) and all(
+        isinstance(level, dict)
+        and level.get("access_level") == GITLAB_NO_ACCESS
+        and not any(level.get(key) for key in ("user_id", "group_id", "deploy_key_id"))
+        for level in levels
+    )
+
+
+def _gitlab_approval_applies(rule: dict[str, object], protected_names: set[str]) -> bool:
+    required = rule.get("approvals_required")
+    if not isinstance(required, int) or required < 1:
+        return False
+    branches = rule.get("protected_branches")
+    if rule.get("applies_to_all_protected_branches") is True or not branches:
+        return True
+    return isinstance(branches, list) and any(
+        isinstance(entry, dict) and entry.get("name") in protected_names for entry in branches
+    )
+
+
 def hosting_facts_source(
     hosted: HostedRepository, runner: CommandRunner
 ) -> HostingFactsSource | None:
     """The facts adapter for a platform; None where no CLI adapter exists yet."""
     match hosted.platform:
         case Platform.GITHUB:
-            return GitHubCliFactsSource(hosted.path, runner)
+            return GitHubCliFactsSource(hosted.path, runner, host=hosted.host)
         case Platform.GITLAB:
             return GitLabCliFactsSource(hosted.host, hosted.path, runner)
         case _:

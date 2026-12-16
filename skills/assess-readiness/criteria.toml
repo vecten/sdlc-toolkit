@@ -266,7 +266,7 @@ pillar = "security"
 level = 2
 scope = "repository"
 hosting = "branch_protection"
-remediation = "Protect the default branch with a ruleset requiring pull requests and passing checks."
+remediation = "Protect the default branch so merges need a pull or merge request with at least one approving review and passing checks, and no one pushes directly."
 fixers = ["fix-repo-governance"]
 fix_mode = "guidance"
 

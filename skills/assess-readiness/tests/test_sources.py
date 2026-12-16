@@ -95,7 +95,10 @@ def answers(**overrides: str) -> dict[str, str]:
             }
         ),
         "repos/acme/widgets/rules/branches/main": json.dumps(
-            [{"type": "deletion"}, {"type": "pull_request"}]
+            [
+                {"type": "deletion"},
+                {"type": "pull_request", "parameters": {"required_approving_review_count": 1}},
+            ]
         ),
         "repos/acme/widgets/branches/main": json.dumps({"protected": False}),
         "repos/acme/widgets/labels?per_page=100": "bug\narea: billing\n",
@@ -111,16 +114,22 @@ def answers(**overrides: str) -> dict[str, str]:
                     "workflow_runs": [
                         {
                             "head_sha": "a",
+                            "run_attempt": 1,
+                            "created_at": "2026-12-11T10:00:00Z",
                             "run_started_at": "2026-12-11T10:00:00Z",
                             "updated_at": "2026-12-11T10:05:00Z",
                         },
                         {
                             "head_sha": "a",
-                            "run_started_at": "2026-12-11T10:00:00Z",
+                            "run_attempt": 1,
+                            "created_at": "2026-12-11T10:00:00Z",
+                            "run_started_at": "2026-12-11T10:06:00Z",
                             "updated_at": "2026-12-11T10:08:00Z",
                         },
                         {
                             "head_sha": "b",
+                            "run_attempt": 1,
+                            "created_at": "2026-12-10T10:00:00Z",
                             "run_started_at": "2026-12-10T10:00:00Z",
                             "updated_at": "2026-12-10T10:03:00Z",
                         },
@@ -143,7 +152,36 @@ def test_reads_every_fact_from_the_github_api() -> None:
     assert facts.notes == ()
 
 
-def test_a_branch_marked_protected_passes_without_a_pull_request_rule() -> None:
+CLASSIC_REVIEWS = "repos/acme/widgets/branches/main/protection/required_pull_request_reviews"
+
+
+def test_a_pull_request_rule_without_approvals_does_not_require_reviews() -> None:
+    runner = ScriptedRunner(
+        answers(
+            **{
+                "repos/acme/widgets/rules/branches/main": json.dumps(
+                    [{"type": "pull_request", "parameters": {"required_approving_review_count": 0}}]
+                ),
+            }
+        )
+    )
+    assert GitHubCliFactsSource(REPOSITORY, runner).fetch().branch_protected is False
+
+
+def test_classic_protection_passes_when_it_requires_an_approving_review() -> None:
+    runner = ScriptedRunner(
+        answers(
+            **{
+                "repos/acme/widgets/rules/branches/main": "[]",
+                "repos/acme/widgets/branches/main": json.dumps({"protected": True}),
+                CLASSIC_REVIEWS: json.dumps({"required_approving_review_count": 2}),
+            }
+        )
+    )
+    assert GitHubCliFactsSource(REPOSITORY, runner).fetch().branch_protected is True
+
+
+def test_a_protected_flag_alone_does_not_prove_reviews_are_required() -> None:
     runner = ScriptedRunner(
         answers(
             **{
@@ -152,7 +190,56 @@ def test_a_branch_marked_protected_passes_without_a_pull_request_rule() -> None:
             }
         )
     )
-    assert GitHubCliFactsSource(REPOSITORY, runner).fetch().branch_protected is True
+    facts = GitHubCliFactsSource(REPOSITORY, runner).fetch()
+    assert facts.branch_protected is None
+    assert any("branch protection" in note for note in facts.notes)
+
+
+def test_a_branch_name_with_a_slash_is_one_path_segment() -> None:
+    table = {
+        key.replace("branches/main", "branches/release%2Fstable"): value
+        for key, value in answers().items()
+    }
+    table["repos/acme/widgets"] = json.dumps({"default_branch": "release/stable"})
+    assert GitHubCliFactsSource(REPOSITORY, ScriptedRunner(table)).fetch().branch_protected is True
+
+
+def test_a_github_enterprise_host_is_passed_to_every_call() -> None:
+    runner = ScriptedRunner(answers())
+    GitHubCliFactsSource(REPOSITORY, runner, host="github.acme.internal").fetch()
+    assert runner.calls
+    assert all("--hostname" in call and "github.acme.internal" in call for call in runner.calls)
+
+
+def test_feedback_time_counts_queueing_and_skips_reruns() -> None:
+    runs = {
+        "workflow_runs": [
+            {
+                "head_sha": "a",
+                "run_attempt": 1,
+                "created_at": "2026-12-11T10:00:00Z",
+                "run_started_at": "2026-12-11T10:10:00Z",
+                "updated_at": "2026-12-11T10:12:00Z",
+            },
+            {
+                "head_sha": "b",
+                "run_attempt": 2,
+                "created_at": "2026-12-10T10:00:00Z",
+                "run_started_at": "2026-12-10T15:00:00Z",
+                "updated_at": "2026-12-10T15:03:00Z",
+            },
+        ]
+    }
+    runner = ScriptedRunner(
+        answers(
+            **{
+                "repos/acme/widgets/actions/runs?event=pull_request&status=success&per_page=100": (
+                    json.dumps(runs)
+                )
+            }
+        )
+    )
+    assert GitHubCliFactsSource(REPOSITORY, runner).fetch().pr_feedback_minutes == (12.0,)
 
 
 def test_hidden_secret_scanning_settings_are_unknown() -> None:
@@ -273,7 +360,12 @@ PIPELINE_QUERY = "source=merge_request_event&status=success&per_page=100"
 def gitlab_answers(**overrides: str) -> dict[str, str]:
     base = {
         f"projects/{GITLAB_PROJECT}": json.dumps({"default_branch": "main"}),
-        f"projects/{GITLAB_PROJECT}/protected_branches/main": json.dumps({"name": "main"}),
+        f"projects/{GITLAB_PROJECT}/protected_branches?per_page=100": json.dumps(
+            [{"name": "main", "push_access_levels": [{"access_level": 0}]}]
+        ),
+        f"projects/{GITLAB_PROJECT}/approval_rules?per_page=100": json.dumps(
+            [{"approvals_required": 1, "protected_branches": []}]
+        ),
         f"projects/{GITLAB_PROJECT}/labels?per_page=100": json.dumps(
             [{"name": "bug"}, {"name": "area: api"}]
         ),
@@ -317,13 +409,54 @@ def test_reads_every_fact_from_the_gitlab_api() -> None:
     assert all(call[:2] == ["glab", "api"] for call in runner.calls)
 
 
+def gitlab_protection(
+    protected: Sequence[Mapping[str, object]],
+    approval_rules: Sequence[Mapping[str, object]] | None,
+) -> bool | None:
+    table = gitlab_answers(
+        **{f"projects/{GITLAB_PROJECT}/protected_branches?per_page=100": json.dumps(protected)}
+    )
+    if approval_rules is None:
+        del table[f"projects/{GITLAB_PROJECT}/approval_rules?per_page=100"]
+    else:
+        table[f"projects/{GITLAB_PROJECT}/approval_rules?per_page=100"] = json.dumps(approval_rules)
+    return (
+        GitLabCliFactsSource("gitlab.com", "acme/data/widgets", GlabScriptedRunner(table))
+        .fetch()
+        .branch_protected
+    )
+
+
+NO_PUSH = [{"access_level": 0}]
+ONE_APPROVAL = [{"approvals_required": 1, "protected_branches": []}]
+
+
 def test_an_unprotected_gitlab_branch_is_not_protected() -> None:
-    table = gitlab_answers()
-    del table[f"projects/{GITLAB_PROJECT}/protected_branches/main"]
-    facts = GitLabCliFactsSource(
-        "gitlab.com", "acme/data/widgets", GlabScriptedRunner(table)
-    ).fetch()
-    assert facts.branch_protected is False
+    assert gitlab_protection([{"name": "develop", "push_access_levels": NO_PUSH}], []) is False
+
+
+def test_a_gitlab_wildcard_rule_protects_the_branch() -> None:
+    assert gitlab_protection([{"name": "*", "push_access_levels": NO_PUSH}], ONE_APPROVAL) is True
+
+
+def test_a_gitlab_rule_that_allows_direct_pushes_does_not_require_reviews() -> None:
+    rules = [{"name": "main", "push_access_levels": [{"access_level": 40}]}]
+    assert gitlab_protection(rules, ONE_APPROVAL) is False
+
+
+def test_a_gitlab_branch_without_a_required_approval_does_not_require_reviews() -> None:
+    rules = [{"name": "main", "push_access_levels": NO_PUSH}]
+    assert gitlab_protection(rules, [{"approvals_required": 0, "protected_branches": []}]) is False
+
+
+def test_an_approval_rule_for_another_branch_does_not_count() -> None:
+    rules = [{"name": "main", "push_access_levels": NO_PUSH}]
+    approvals = [{"approvals_required": 2, "protected_branches": [{"name": "release/*"}]}]
+    assert gitlab_protection(rules, approvals) is False
+
+
+def test_unreadable_gitlab_approval_rules_leave_protection_unknown() -> None:
+    assert gitlab_protection([{"name": "main", "push_access_levels": NO_PUSH}], None) is None
 
 
 def test_a_self_hosted_gitlab_passes_its_hostname() -> None:
